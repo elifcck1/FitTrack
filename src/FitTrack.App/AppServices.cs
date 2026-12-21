@@ -57,10 +57,10 @@ internal sealed class AppServices
             })
             : null;
 
-        var gates = (Setting("TurnstileGates") ?? "Gate A")
+        var gates = (Setting("TurnstileGates") ?? "Ana Kapı - Turnike 1")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(g => g.Length <= 50)
-            .DefaultIfEmpty("Gate A")
+            .Where(g => g.Length <= FitTrack.Core.Turnstile.CheckInService.MaxGateLength)
+            .DefaultIfEmpty("Ana Kapı - Turnike 1")
             .ToList();
 
         return new AppServices

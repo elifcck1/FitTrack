@@ -134,6 +134,14 @@ public class CheckInServiceTests
         Assert.Equal(2, store.Attendance.Count);
     }
 
+    [Fact]
+    public async Task Gate_name_longer_than_the_column_is_rejected()
+    {
+        var (service, _, _) = Create();
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.CheckInAsync("1", new string('G', CheckInService.MaxGateLength + 1)));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

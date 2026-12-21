@@ -93,7 +93,7 @@ public sealed class LocalDbDatabase : IDisposable
 
 /// <summary>
 /// Exercises the real ADO.NET repositories against LocalDB with the sample
-/// data from the dev schema (member IDs 1–7, same cases as the in-memory store).
+/// data from the dev schema (member IDs 1–6; same shape as the team's FitTrackDB.mdf).
 /// </summary>
 public sealed class SqlRepositoryIntegrationTests : IDisposable
 {
@@ -111,7 +111,7 @@ public sealed class SqlRepositoryIntegrationTests : IDisposable
         var m = await Turnstile.FindMemberByIdAsync(1);
         Assert.NotNull(m);
         Assert.Equal("Ahmet Yılmaz", m!.FullName);
-        Assert.Equal("Quarterly", m.PackageName);
+        Assert.Equal("3 Aylık Avantaj", m.PackageName);
         Assert.True(m.IsActive);
         Assert.Equal(DateTime.Today.AddDays(70), m.EndDate);
         Assert.Null(await Turnstile.FindMemberByIdAsync(999));
@@ -123,7 +123,6 @@ public sealed class SqlRepositoryIntegrationTests : IDisposable
         Assert.Equal(1, Assert.Single(await Turnstile.FindMembersByPhoneAsync("5321112233")).MemberId); // "0532 111 22 33"
         Assert.Equal(2, Assert.Single(await Turnstile.FindMembersByPhoneAsync("5421112233")).MemberId); // "05421112233"
         Assert.Equal(3, Assert.Single(await Turnstile.FindMembersByPhoneAsync("5550001122")).MemberId); // "+90 555 000 11 22"
-        Assert.Equal(2, (await Turnstile.FindMembersByPhoneAsync("5309990011")).Count);                 // shared number
         Assert.Empty(await Turnstile.FindMembersByPhoneAsync("' OR 1=1 --"));                         // parameterized
     }
 
@@ -136,7 +135,6 @@ public sealed class SqlRepositoryIntegrationTests : IDisposable
         var second = await service.CheckInAsync("1", Gate);
         var expired = await service.CheckInAsync("3", Gate);
         var inactive = await service.CheckInAsync("4", Gate);
-        var shared = await service.CheckInAsync("0530 999 00 11", Gate);
 
         Assert.Equal(CheckInStatus.Granted, first.Status);
         Assert.True(first.Record!.AttendanceId > 0);
@@ -144,7 +142,6 @@ public sealed class SqlRepositoryIntegrationTests : IDisposable
         Assert.Equal(CheckInStatus.AlreadyCheckedIn, second.Status);
         Assert.Equal(DenyReason.Expired, expired.Reason);
         Assert.Equal(DenyReason.Inactive, inactive.Reason);
-        Assert.Equal(DenyReason.AmbiguousPhone, shared.Reason);
         Assert.Equal(1, _db.Scalar("SELECT COUNT(*) FROM dbo.Attendance"));
         Assert.Equal(first.Timestamp, await Turnstile.GetLastCheckInAsync(1));
     }
@@ -190,9 +187,33 @@ public sealed class SqlRepositoryIntegrationTests : IDisposable
     }
 
     [LocalDbFact]
-    public async Task Plan_details_must_be_json()
+    public async Task Plain_text_plans_from_other_modules_are_stored_and_listed()
     {
-        await Assert.ThrowsAsync<SqlException>(() => Plans.SavePlanAsync(1, "Strength", "not json", DateTime.Now));
+        // The team's sample data stores some plans as plain text, not plan JSON.
+        const string text = "Pazartesi: Göğüs & Triceps | Çarşamba: Sırt & Biceps | Cuma: Bacak & Omuz (4x10 tekrar)";
+        var id = await Plans.SavePlanAsync(2, "Kas Kütlesi Artırma", text, DateTime.Now);
+
+        var saved = Assert.Single(await Plans.GetPlansForMemberAsync(2));
+        Assert.Equal(id, saved.PlanId);
+        Assert.Equal(text, saved.PlanDetails);
+        Assert.Throws<PlanFormatException>(() => PlanJson.Parse(saved.PlanDetails));
+    }
+
+    [LocalDbFact]
+    public async Task Gate_names_up_to_the_column_length_are_stored()
+    {
+        var gate = new string('G', CheckInService.MaxGateLength);
+        var record = await Turnstile.AddCheckInAsync(1, DateTime.Now, gate);
+        Assert.Equal(gate, (await Turnstile.GetRecentCheckInsAsync(1))[0].TurnstileGate);
+        Assert.True(record.AttendanceId > 0);
+    }
+
+    [LocalDbFact]
+    public async Task Duplicate_phone_numbers_are_rejected_by_the_schema()
+    {
+        await Assert.ThrowsAsync<SqlException>(() => Task.Run(() => _db.Scalar(
+            "INSERT INTO dbo.Members (PackageID, FullName, PhoneNumber, StartDate, EndDate) " +
+            "SELECT TOP 1 PackageID, N'Kopya Üye', N'0532 111 22 33', '2026-01-01', '2026-12-31' FROM dbo.Packages; SELECT 1")));
     }
 
     [LocalDbFact]

@@ -26,7 +26,7 @@ public sealed class SqlPlanRepository : IPlanRepository
             VALUES (@MemberID, @FitnessGoal, @PlanDetails, @GeneratedDate);
             """, conn);
         cmd.Parameters.Add("@MemberID", SqlDbType.Int).Value = memberId;
-        cmd.Parameters.Add("@FitnessGoal", SqlDbType.NVarChar, 50).Value = fitnessGoal;
+        cmd.Parameters.Add("@FitnessGoal", SqlDbType.NVarChar, 150).Value = fitnessGoal;
         cmd.Parameters.Add("@PlanDetails", SqlDbType.NVarChar, -1).Value = planDetailsJson;
         cmd.Parameters.Add("@GeneratedDate", SqlDbType.DateTime2).Value = generatedDate;
         await conn.OpenAsync(ct).ConfigureAwait(false);

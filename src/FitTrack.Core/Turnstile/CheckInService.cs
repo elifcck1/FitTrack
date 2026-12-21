@@ -47,7 +47,8 @@ public sealed class CheckInService
 {
     public static readonly TimeSpan DefaultDuplicateWindow = TimeSpan.FromMinutes(5);
     public const int ExpiryWarningDays = 7;
-    public const int MaxGateLength = 50;
+    /// <summary>Attendance.TurnstileGate is NVARCHAR(30) in the team schema.</summary>
+    public const int MaxGateLength = 30;
 
     private readonly ITurnstileRepository _repo;
     private readonly TimeProvider _clock;
@@ -64,7 +65,7 @@ public sealed class CheckInService
     public async Task<CheckInResult> CheckInAsync(string? rawInput, string gate, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(gate) || gate.Trim().Length > MaxGateLength)
-            throw new ArgumentException("Gate name must be 1-50 characters.", nameof(gate));
+            throw new ArgumentException($"Gate name must be 1-{MaxGateLength} characters.", nameof(gate));
         gate = gate.Trim();
 
         // Whole seconds: Attendance.CheckInTime is DATETIME2(0), so what we compare is what we store.

@@ -13,8 +13,8 @@ This module covers two parts of FitTrack:
 |---|---|
 | `src/FitTrack.Core` | Class library (`net8.0`). Turnstile rules, Gemini client, offline templates and the ADO.NET repositories. Contains no UI code. |
 | `src/FitTrack.App` | WinForms (`net8.0-windows`). `TurnstileForm`, `AiPlanForm` and a temporary `LauncherForm`. |
-| `tests/FitTrack.Core.Tests` | xUnit tests: 193 unit tests that need no database, network or API key, and 8 LocalDB integration tests. |
-| `database/FitTrackDB_dev_schema.sql` | Development schema with the five tables from the report, plus fictional sample members. |
+| `tests/FitTrack.Core.Tests` | xUnit tests: unit tests that need no database, network or API key, plus LocalDB integration tests. |
+| `database/FitTrackDB_dev_schema.sql` | Script copy of the team schema in Esma's `FitTrackDB.mdf` (same tables, columns, keys and indexes), plus fictional sample members. Used by the integration tests. |
 
 Open `FitTrack.sln` in Visual Studio 2022 (17.8 or later; .NET 8).
 
@@ -35,12 +35,12 @@ The sample members cover every turnstile case:
 | 3 | 0555 000 11 22 | Denied: expired |
 | 4 | 0533 444 55 66 | Denied: inactive |
 | 5 | 0544 777 88 99 | Denied: not started yet |
-| 6, 7 | 0530 999 00 11 | Phone is shared, so the member must use their ID |
+| 6 | 0530 999 00 11 | Granted |
 
 ## Turnstile rules (`CheckInService`)
 
 - **Input** (`CheckInInputParser`): 1 to 9 digits is a Member ID. A Turkish mobile number in the form `5XX…`, `05XX…`, `905XX…` or `+90 5XX…` is a phone number. Spaces, `-` and `()` are allowed. Anything else is refused before the database is queried.
-- **Entry:** the member must exist, must be the only match for the phone number, must have `IsActive = 1`, and today must fall between `StartDate` and `EndDate` (inclusive).
+- **Entry:** the member must exist, must be the only match for the phone number (the schema keeps phone numbers unique, but two different spellings of one number would still match twice), must have `IsActive = 1`, and today must fall between `StartDate` and `EndDate` (inclusive).
 - **Double scan:** a second scan within 5 minutes opens the gate but writes no duplicate `Attendance` row.
 - **Expiry warning:** a member whose membership ends within 7 days is let in on an amber screen with a warning.
 - **Errors:** a database error keeps the gate closed and shows "call staff".
@@ -50,16 +50,14 @@ The sample members cover every turnstile case:
 - `GeminiRegimenGenerator` sends `POST models/{model}:generateContent` with `HttpClient`, using async/await. It asks for `responseMimeType: application/json` with a `responseSchema`, so the answer parses straight into `WorkoutPlan` with `System.Text.Json`.
 - **Privacy:** only age, gender, height, weight, goal, level, days per week, session length and limitations are sent. The member's name, phone number and ID are never sent.
 - **Key handling:** the key goes in the `x-goog-api-key` header, not in the URL. Error messages are checked so that they never contain the key.
-- **Failure handling:** a timeout (30 s, set in App.config), rate limit (429), wrong key, network error, blocked answer or malformed plan all fall back to `OfflineTemplateLibrary`. The UI shows the reason.
-- **Storage:** `MemberPlans.PlanDetails` holds the plan as JSON (`PlanJson`). `FitnessGoal` holds the goal's display name.
+- **Failure handling:** a server error (5xx, e.g. 503 "high demand") is retried once after 2 s. A timeout (30 s, set in App.config), rate limit (429), refused key or project, network error, blocked answer or malformed plan all fall back to `OfflineTemplateLibrary`. The UI shows the reason.
+- **Storage:** `MemberPlans.PlanDetails` holds the plan as JSON (`PlanJson`). `FitnessGoal` holds the goal's display name. Plans saved as plain text by other modules (as in the team's sample data) are listed with source "Text" and shown as text.
 - **Model:** set in App.config (`GeminiModel`, default `gemini-3.8-flash`).
 
 ## Integration notes for the team
 
 - **Main navigation (Elif):** build one `AppServices` with `AppServices.Create(demoMode: false, AppServices.ConnectionString())`. Then open `new TurnstileForm(services)` or `new AiPlanForm(services)` from the dashboard. `LauncherForm` and `Program.cs` can then be removed or kept only as a test entry point.
-- **DatabaseHelper (Esma):** the SQL lives behind `ITurnstileRepository` and `IPlanRepository` in `FitTrack.Core/Data`. Once `DatabaseHelper` exists, the two `Sql*Repository` classes can call it; the forms don't change. The columns used are exactly those in report section 4.1. The code also relies on two things in the dev schema:
-  - `Attendance.CheckInTime` is `DATETIME2(0)`.
-  - The index `IX_Attendance_Member_Time` exists, for the double-scan lookup.
+- **Database (Esma):** checked on 2026-12-21 against a copy of Esma's `FitTrackDB.mdf` and her sample data. All table and column names match, and turnstile and AI screens work on her data. The app also connects with her exact connection string (`AttachDbFilename=|DataDirectory|\FitTrackDB.mdf`). Gate names are limited to 30 characters because `Attendance.TurnstileGate` is `NVARCHAR(30)`. The SQL lives behind `ITurnstileRepository` and `IPlanRepository` in `FitTrack.Core/Data`, so the two `Sql*Repository` classes can be switched to her `DatabaseHelper` without changing the forms. Her helper uses `System.Data.SqlClient` and this module uses `Microsoft.Data.SqlClient`; both work against the same database.
 - **Phone format (İlayda):** any format the registration form saves works, because the turnstile compares the last 10 digits.
 - **Colours (Zeynep):** all colours and fonts are in `src/FitTrack.App/Theme.cs`.
 

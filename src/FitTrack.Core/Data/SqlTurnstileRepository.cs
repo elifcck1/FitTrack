@@ -76,7 +76,7 @@ public sealed class SqlTurnstileRepository : ITurnstileRepository
             """, conn);
         cmd.Parameters.Add("@MemberID", SqlDbType.Int).Value = memberId;
         cmd.Parameters.Add("@CheckInTime", SqlDbType.DateTime2).Value = checkInTime;
-        cmd.Parameters.Add("@Gate", SqlDbType.NVarChar, 50).Value = gate;
+        cmd.Parameters.Add("@Gate", SqlDbType.NVarChar, Turnstile.CheckInService.MaxGateLength).Value = gate;
         await conn.OpenAsync(ct).ConfigureAwait(false);
         await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await reader.ReadAsync(ct).ConfigureAwait(false);

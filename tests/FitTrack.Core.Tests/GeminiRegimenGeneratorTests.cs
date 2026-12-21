@@ -1,0 +1,171 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using FitTrack.Core.Ai;
+
+namespace FitTrack.Core.Tests;
+
+public class GeminiRegimenGeneratorTests
+{
+    private static GeminiRegimenGenerator Create(FakeHandler handler, IApiKeySource? keys = null, TimeSpan? timeout = null) =>
+        new(new HttpClient(handler), keys ?? new FakeKeySource(),
+            new GeminiOptions { Model = "test-model", Timeout = timeout ?? TimeSpan.FromSeconds(5) });
+
+    [Fact]
+    public async Task Sends_key_in_header_not_in_url()
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.OK, Samples.GeminiResponse(Samples.PlanJson));
+
+        await Create(handler).GenerateAsync(Samples.Request());
+
+        var req = handler.LastRequest!;
+        Assert.Equal(HttpMethod.Post, req.Method);
+        Assert.EndsWith("/v1beta/models/test-model:generateContent", req.RequestUri!.AbsoluteUri);
+        Assert.DoesNotContain(FakeKeySource.Key, req.RequestUri.ToString());
+        Assert.Equal(FakeKeySource.Key, Assert.Single(req.Headers.GetValues("x-goog-api-key")));
+    }
+
+    [Fact]
+    public async Task Requests_structured_json_output_with_member_metrics()
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.OK, Samples.GeminiResponse(Samples.PlanJson));
+
+        await Create(handler).GenerateAsync(Samples.Request(days: 3));
+
+        var body = JsonNode.Parse(handler.LastRequestBody!)!;
+        Assert.Equal("application/json", body["generationConfig"]!["responseMimeType"]!.GetValue<string>());
+        Assert.NotNull(body["generationConfig"]!["responseSchema"]!["properties"]!["weeklySchedule"]);
+        var prompt = body["contents"]![0]!["parts"]![0]!["text"]!.GetValue<string>();
+        Assert.Contains("Muscle gain", prompt);
+        Assert.Contains("exactly 3 training days", prompt);
+        Assert.Contains("Mild knee pain", prompt);
+        Assert.NotNull(body["systemInstruction"]);
+    }
+
+    [Fact]
+    public async Task Parses_plan_and_marks_source()
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.OK, Samples.GeminiResponse(Samples.PlanJson));
+
+        var plan = await Create(handler).GenerateAsync(Samples.Request());
+
+        Assert.Equal("gemini", plan.Source);
+        Assert.Equal("test-model", plan.Generator);
+        Assert.Equal(3, plan.WeeklySchedule.Count);
+    }
+
+    [Fact]
+    public async Task Missing_key_fails_without_calling_the_api()
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.OK, "{}");
+
+        var ex = await Assert.ThrowsAsync<GeminiException>(() =>
+            Create(handler, new FakeKeySource(null)).GenerateAsync(Samples.Request()));
+
+        Assert.Equal(GeminiErrorKind.MissingApiKey, ex.Kind);
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, GeminiErrorKind.RateLimited)]
+    [InlineData(HttpStatusCode.Forbidden, GeminiErrorKind.Unauthorized)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, GeminiErrorKind.ServerError)]
+    [InlineData(HttpStatusCode.NotFound, GeminiErrorKind.BadResponse)]
+    public async Task Http_errors_are_mapped(HttpStatusCode status, GeminiErrorKind kind)
+    {
+        var handler = FakeHandler.Returning(status, """{"error":{"message":"something went wrong"}}""");
+        var ex = await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
+        Assert.Equal(kind, ex.Kind);
+    }
+
+    [Fact]
+    public async Task Error_messages_never_contain_the_key()
+    {
+        // Worst case: the API echoes the key back in its error text.
+        var handler = FakeHandler.Returning(HttpStatusCode.BadRequest,
+            $$$"""{"error":{"message":"API key not valid: {{{FakeKeySource.Key}}}"}}""");
+
+        var ex = await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
+
+        Assert.Equal(GeminiErrorKind.Unauthorized, ex.Kind);
+        Assert.DoesNotContain(FakeKeySource.Key, ex.ToString());
+    }
+
+    [Fact]
+    public async Task Slow_answer_times_out()
+    {
+        var handler = new FakeHandler(async (_, ct) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+
+        var ex = await Assert.ThrowsAsync<GeminiException>(() =>
+            Create(handler, timeout: TimeSpan.FromMilliseconds(100)).GenerateAsync(Samples.Request()));
+
+        Assert.Equal(GeminiErrorKind.Timeout, ex.Kind);
+    }
+
+    [Fact]
+    public async Task User_cancel_is_not_reported_as_timeout()
+    {
+        var handler = new FakeHandler(async (_, ct) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Create(handler).GenerateAsync(Samples.Request(), cts.Token));
+    }
+
+    [Fact]
+    public async Task Network_failure_is_reported()
+    {
+        var handler = new FakeHandler((_, _) => throw new HttpRequestException("No such host"));
+        var ex = await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
+        Assert.Equal(GeminiErrorKind.Network, ex.Kind);
+    }
+
+    [Theory]
+    [InlineData("""{"promptFeedback":{"blockReason":"SAFETY"}}""", GeminiErrorKind.Blocked)]
+    [InlineData("""{"candidates":[{"finishReason":"SAFETY"}]}""", GeminiErrorKind.Blocked)]
+    [InlineData("""{"candidates":[]}""", GeminiErrorKind.BadResponse)]
+    [InlineData("""{"candidates":[{"content":{"parts":[{"text":""}]},"finishReason":"MAX_TOKENS"}]}""", GeminiErrorKind.BadResponse)]
+    [InlineData("<html>oops</html>", GeminiErrorKind.BadResponse)]
+    [InlineData("""{"candidates":[{"content":{"parts":[{"text":5}]}}]}""", GeminiErrorKind.BadResponse)]
+    [InlineData("""{"candidates":{"oops":true}}""", GeminiErrorKind.BadResponse)]
+    public async Task Unusable_responses_are_reported(string body, GeminiErrorKind kind)
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.OK, body);
+        var ex = await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
+        Assert.Equal(kind, ex.Kind);
+    }
+
+    [Fact]
+    public async Task Malformed_plan_json_is_reported_as_bad_response()
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.OK, Samples.GeminiResponse("{\"weeklySchedule\": []}"));
+        var ex = await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
+        Assert.Equal(GeminiErrorKind.BadResponse, ex.Kind);
+    }
+
+    [Fact]
+    public void Thought_parts_are_ignored()
+    {
+        var body = $$$"""
+            {"candidates":[{"content":{"parts":[{"text":"thinking...","thought":true},{"text":{{{System.Text.Json.JsonSerializer.Serialize(Samples.PlanJson)}}}}]}}]}
+            """;
+        var text = GeminiRegimenGenerator.ExtractText(body);
+        Assert.DoesNotContain("thinking", text);
+    }
+
+    [Fact]
+    public async Task Invalid_request_is_rejected_before_calling_the_api()
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.OK, "{}");
+        var bad = Samples.Request() with { Age = 5 };
+        await Assert.ThrowsAsync<ArgumentException>(() => Create(handler).GenerateAsync(bad));
+        Assert.Equal(0, handler.Calls);
+    }
+}

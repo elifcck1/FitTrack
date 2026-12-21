@@ -363,7 +363,7 @@ MigrationBackup/
 FodyWeavers.xsd
 
 ## FitTrack: keep secrets out of the repo
-## Secrets: the Gemini API key is read from the GEMINI_API_KEY environment
+## Secrets: the Gemini API key is read from the FITTRACK_GEMINI_API_KEY environment
 ## variable only. Never commit a key file.
 *.key
 .env

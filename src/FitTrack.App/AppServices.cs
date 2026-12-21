@@ -24,7 +24,7 @@ internal sealed class AppServices
 
     public string AiStatus => Regimens.AiAvailable
         ? $"AI: Google Gemini ({Regimens.AiName})"
-        : "AI: offline templates only (GEMINI_API_KEY is not set)";
+        : "AI: offline templates only (FITTRACK_GEMINI_API_KEY is not set)";
 
     public string DataStatus => DemoMode
         ? "DEMO MODE – sample data in memory, nothing is saved to the database"

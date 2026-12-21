@@ -37,8 +37,13 @@ public class RegimenServiceTests
     {
         var result = await new RegimenService(null).GenerateAsync(Samples.Request());
         Assert.False(result.FromAi);
-        Assert.Contains("GEMINI_API_KEY", result.FallbackReason);
+        Assert.Contains("FITTRACK_GEMINI_API_KEY", result.FallbackReason);
     }
+
+    [Fact]
+    public void Key_variable_does_not_clash_with_other_gemini_tools() =>
+        // Reading the environment here could pull a real key into test output, so only the name is checked.
+        Assert.Equal("FITTRACK_GEMINI_API_KEY", EnvironmentApiKeySource.DefaultVariable);
 
     [Fact]
     public async Task User_cancel_is_passed_through()

@@ -23,7 +23,7 @@ Open `FitTrack.sln` in Visual Studio 2022 (17.8 or later; .NET 8).
 1. **Database.** Run `database/FitTrackDB_dev_schema.sql` against `(localdb)\MSSQLLocalDB`. In Visual Studio, use SQL Server Object Explorer, then New Query. From a terminal:
    `sqlcmd -S "(localdb)\MSSQLLocalDB" -f 65001 -i database\FitTrackDB_dev_schema.sql`
    The connection string is in `src/FitTrack.App/App.config` under the name `FitTrackDB`.
-2. **Gemini key (optional).** Run `setx GEMINI_API_KEY "<key>"`, then restart Visual Studio. The key is read only from this environment variable. It is never stored in the repository or in App.config. Without a key, the AI form uses the offline templates and says so on screen.
+2. **Gemini key (optional).** Create a key at https://aistudio.google.com/apikey. Use a project without billing so the app stays on the free tier. Run `setx FITTRACK_GEMINI_API_KEY "<key>"`, then restart Visual Studio. The key is read only from this environment variable. It is never stored in the repository or in App.config. Without a key, the AI form uses the offline templates and says so on screen. The variable is not called `GEMINI_API_KEY` on purpose: other tools read that name, and a machine-wide FitTrack key would replace their key.
 3. Start `FitTrack.App`. Add `--demo` (Project properties, then Debug, then Command line arguments) to use in-memory sample data without LocalDB. If the database can't be reached, the app offers demo mode itself.
 
 The sample members cover every turnstile case:
@@ -69,6 +69,6 @@ The sample members cover every turnstile case:
 dotnet test
 ```
 
-The tests call Gemini through a fake `HttpMessageHandler` with a fake key, so they never read `GEMINI_API_KEY` and never use the network.
+The tests call Gemini through a fake `HttpMessageHandler` with a fake key, so they never read `FITTRACK_GEMINI_API_KEY` and never use the network.
 
 `SqlRepositoryIntegrationTests` checks the real ADO.NET code against LocalDB. Each run creates a temporary `FitTrackDB_Test_…` database from the dev schema script and drops it afterwards, so `FitTrackDB` itself is never touched. On a machine without LocalDB these tests are skipped, not failed.

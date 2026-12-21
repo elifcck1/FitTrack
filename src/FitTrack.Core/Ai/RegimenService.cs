@@ -30,7 +30,7 @@ public sealed class RegimenService
             throw new ArgumentException(string.Join(" ", errors), nameof(request));
 
         if (_ai is null)
-            return new RegimenResult(_offline.Build(request), false, "AI is not configured (no GEMINI_API_KEY).");
+            return new RegimenResult(_offline.Build(request), false, "AI is not configured (no FITTRACK_GEMINI_API_KEY).");
 
         try
         {

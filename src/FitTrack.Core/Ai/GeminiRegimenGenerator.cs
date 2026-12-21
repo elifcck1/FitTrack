@@ -79,7 +79,7 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
 
         var key = _keys.GetApiKey();
         if (string.IsNullOrWhiteSpace(key))
-            throw new GeminiException(GeminiErrorKind.MissingApiKey, "No Gemini API key is configured (GEMINI_API_KEY).");
+            throw new GeminiException(GeminiErrorKind.MissingApiKey, "No Gemini API key is configured (FITTRACK_GEMINI_API_KEY).");
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(_options.Timeout);

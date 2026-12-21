@@ -93,5 +93,11 @@
     <Folder Include="Data\" />
     <Folder Include="Forms\" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="src\FitTrack.Data\FitTrack.Data.csproj">
+      <Project>{510f38b1-6d64-1740-f19e-24efe5ceb1d1}</Project>
+      <Name>FitTrack.Data</Name>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

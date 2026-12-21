@@ -13,7 +13,7 @@ This module covers two parts of FitTrack:
 |---|---|
 | `src/FitTrack.Core` | Class library (`net8.0`). Turnstile rules, Gemini client, offline templates and the ADO.NET repositories. Contains no UI code. |
 | `src/FitTrack.App` | WinForms (`net8.0-windows`). `TurnstileForm`, `AiPlanForm` and a temporary `LauncherForm`. |
-| `tests/FitTrack.Core.Tests` | xUnit tests (193). No database, network or real API key is needed. |
+| `tests/FitTrack.Core.Tests` | xUnit tests: 193 unit tests that need no database, network or API key, and 8 LocalDB integration tests. |
 | `database/FitTrackDB_dev_schema.sql` | Development schema with the five tables from the report, plus fictional sample members. |
 
 Open `FitTrack.sln` in Visual Studio 2022 (17.8 or later; .NET 8).
@@ -70,3 +70,5 @@ dotnet test
 ```
 
 The tests call Gemini through a fake `HttpMessageHandler` with a fake key, so they never read `GEMINI_API_KEY` and never use the network.
+
+`SqlRepositoryIntegrationTests` checks the real ADO.NET code against LocalDB. Each run creates a temporary `FitTrackDB_Test_…` database from the dev schema script and drops it afterwards, so `FitTrackDB` itself is never touched. On a machine without LocalDB these tests are skipped, not failed.

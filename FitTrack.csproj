@@ -98,6 +98,12 @@
       <Project>{510f38b1-6d64-1740-f19e-24efe5ceb1d1}</Project>
       <Name>FitTrack.Data</Name>
     </ProjectReference>
+    <ProjectReference Include="src\FitTrack.App\FitTrack.App.csproj">
+      <Name>FitTrack.App</Name>
+    </ProjectReference>
+    <ProjectReference Include="src\FitTrack.Core\FitTrack.Core.csproj">
+      <Name>FitTrack.Core</Name>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -925,13 +925,11 @@ namespace FitTrack
                     details = "The Member Directory & Attendance Log screen will be linked here by Shehap & Elif.";
                     break;
                 case "turnstile":
-                    title = "Turnstile Check-In";
-                    details = "Ready to link Mert Can's TurnstileForm:\nnew TurnstileForm(services).Show(this);";
-                    break;
+                    OpenModuleWindow("Turnstile Check-In", s => new FitTrack.App.TurnstileForm(s));
+                    return;
                 case "ai-plan":
-                    title = "AI Workout Plan";
-                    details = "Ready to link Mert Can's AiPlanForm:\nnew AiPlanForm(services).Show(this);";
-                    break;
+                    OpenModuleWindow("AI Workout Plan", s => new FitTrack.App.AiPlanForm(s));
+                    return;
                 default:
                     title = "Module";
                     details = "This module is pending integration.";
@@ -940,6 +938,45 @@ namespace FitTrack
 
             lblStatusMessage.Text = title + " selected — awaiting module integration.";
             MessageBox.Show(this, details, title + " (Pending Integration)", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        // Mert Can's AI & turnstile module (src/FitTrack.App). One AppServices
+        // is shared by both windows; it reads the "FitTrackDB" connection string
+        // and FITTRACK_GEMINI_API_KEY (if not set, plans use offline templates).
+        private FitTrack.App.AppServices moduleServices;
+
+        /// <summary>
+        /// Opens a module window owned by MainForm (so it closes on log out).
+        /// If that window is already open, it is brought to the front instead.
+        /// </summary>
+        private void OpenModuleWindow<T>(string title, Func<FitTrack.App.AppServices, T> create) where T : Form
+        {
+            foreach (Form open in OwnedForms)
+            {
+                if (open is T && !open.IsDisposed)
+                {
+                    if (open.WindowState == FormWindowState.Minimized)
+                        open.WindowState = FormWindowState.Normal;
+                    open.Activate();
+                    lblStatusMessage.Text = title + " window is already open.";
+                    return;
+                }
+            }
+
+            try
+            {
+                if (moduleServices == null)
+                    moduleServices = FitTrack.App.AppServices.Create(false, FitTrack.App.AppServices.ConnectionString());
+
+                create(moduleServices).Show(this);
+                lblStatusMessage.Text = title + " opened. " + moduleServices.DataStatus + ".";
+            }
+            catch (Exception ex)
+            {
+                lblStatusMessage.Text = title + " could not be opened.";
+                MessageBox.Show(this, title + " could not be opened:\n" + ex.Message, title,
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void BtnRefresh_Click(object sender, EventArgs e)

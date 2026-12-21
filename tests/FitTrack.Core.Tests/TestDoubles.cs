@@ -1,20 +1,17 @@
 using System.Net;
 using FitTrack.Core.Ai;
+using FitTrack.Core.Common;
 
 namespace FitTrack.Core.Tests;
 
-/// <summary>Clock that tests move by hand. Local time zone is UTC so results do not depend on the machine.</summary>
-internal sealed class ManualClock : TimeProvider
+/// <summary>Clock that tests move by hand, so results do not depend on the machine's time.</summary>
+internal sealed class ManualClock : IClock
 {
-    private DateTimeOffset _now;
+    public ManualClock(DateTime localNow) => Now = localNow;
 
-    public ManualClock(DateTime localNow) => _now = new DateTimeOffset(localNow, TimeSpan.Zero);
+    public DateTime Now { get; private set; }
 
-    public override DateTimeOffset GetUtcNow() => _now;
-
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-    public void Advance(TimeSpan by) => _now += by;
+    public void Advance(TimeSpan by) => Now += by;
 }
 
 /// <summary>Fixed fake key. Tests never read a real key from the environment.</summary>
@@ -46,7 +43,7 @@ internal sealed class FakeHandler : HttpMessageHandler
     {
         Calls++;
         LastRequest = request;
-        LastRequestBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(ct);
+        LastRequestBody = request.Content is null ? null : await request.Content.ReadAsStringAsync();
         return await _respond(request, ct);
     }
 }
@@ -73,7 +70,7 @@ internal static class Samples
     /// <summary>Wraps text the way the generateContent endpoint returns it.</summary>
     public static string GeminiResponse(string text)
     {
-        var escaped = System.Text.Json.JsonSerializer.Serialize(text);
+        var escaped = Json.Serialize(text);
         return $$"""
             { "candidates": [ { "content": { "role": "model", "parts": [ { "text": {{escaped}} } ] }, "finishReason": "STOP" } ] }
             """;

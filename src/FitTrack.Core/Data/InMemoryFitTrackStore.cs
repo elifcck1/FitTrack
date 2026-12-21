@@ -34,7 +34,7 @@ public sealed class InMemoryFitTrackStore : ITurnstileRepository, IPlanRepositor
 
     public Task<Member?> FindMemberByIdAsync(int memberId, CancellationToken ct = default)
     {
-        lock (_gate) return Task.FromResult(_members.FirstOrDefault(m => m.MemberId == memberId));
+        lock (_gate) return Task.FromResult<Member?>(_members.FirstOrDefault(m => m.MemberId == memberId));
     }
 
     public Task<IReadOnlyList<Member>> FindMembersByPhoneAsync(string phone10, CancellationToken ct = default)

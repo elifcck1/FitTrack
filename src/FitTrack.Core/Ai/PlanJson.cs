@@ -1,4 +1,5 @@
-using System.Text.Json;
+using System.Collections;
+using FitTrack.Core.Common;
 
 namespace FitTrack.Core.Ai;
 
@@ -8,20 +9,37 @@ public sealed class PlanFormatException : Exception
 }
 
 /// <summary>
-/// (De)serializes <see cref="WorkoutPlan"/> with System.Text.Json and checks
-/// that a plan coming from the model is usable before it is shown or saved.
+/// (De)serializes <see cref="WorkoutPlan"/> as camelCase JSON and checks that a
+/// plan coming from the model is usable before it is shown or saved.
+/// Property names are matched ignoring case, and numbers written as strings
+/// ("sets": "3") are accepted.
 /// </summary>
 public static class PlanJson
 {
     public const int MaxExercisesPerDay = 15;
     private const int MaxTextLength = 400;
 
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    public static string Serialize(WorkoutPlan plan) => Json.Serialize(new
     {
-        WriteIndented = false,
-    };
-
-    public static string Serialize(WorkoutPlan plan) => JsonSerializer.Serialize(plan, Options);
+        title = plan.Title,
+        summary = plan.Summary,
+        weeklySchedule = plan.WeeklySchedule.Select(d => new
+        {
+            day = d.Day,
+            focus = d.Focus,
+            exercises = d.Exercises.Select(e => new
+            {
+                name = e.Name,
+                sets = e.Sets,
+                reps = e.Reps,
+                restSeconds = e.RestSeconds,
+                notes = e.Notes,
+            }).ToList(),
+        }).ToList(),
+        generalTips = plan.GeneralTips,
+        source = plan.Source,
+        generator = plan.Generator,
+    });
 
     /// <summary>Parses and validates plan JSON (model output or a saved PlanDetails value).</summary>
     /// <exception cref="PlanFormatException">The JSON is malformed or the plan is unusable.</exception>
@@ -30,21 +48,64 @@ public static class PlanJson
         if (string.IsNullOrWhiteSpace(json))
             throw new PlanFormatException("The plan is empty.");
 
-        WorkoutPlan? plan;
+        WorkoutPlan plan;
         try
         {
-            plan = JsonSerializer.Deserialize<WorkoutPlan>(StripCodeFence(json), Options);
+            var root = Json.Parse(StripCodeFence(json!));
+            if (root is null)
+                throw new PlanFormatException("The plan is empty.");
+            if (!Json.IsObject(root))
+                throw new PlanFormatException("The plan is not valid JSON.");
+            plan = ReadPlan(root);
         }
-        catch (JsonException ex)
+        catch (FormatException ex)
         {
             throw new PlanFormatException("The plan is not valid JSON.", ex);
         }
 
-        if (plan is null)
-            throw new PlanFormatException("The plan is empty.");
-
         Normalize(plan);
         return plan;
+    }
+
+    private static WorkoutPlan ReadPlan(object root) => new()
+    {
+        Title = Json.AsString(Json.Get(root, "title")) ?? "",
+        Summary = Json.AsString(Json.Get(root, "summary")) ?? "",
+        WeeklySchedule = ReadList(Json.Get(root, "weeklySchedule"), d => new WorkoutDay
+        {
+            Day = Json.AsString(Json.Get(d, "day")) ?? "",
+            Focus = Json.AsString(Json.Get(d, "focus")) ?? "",
+            Exercises = ReadList(Json.Get(d, "exercises"), e => new Exercise
+            {
+                Name = Json.AsString(Json.Get(e, "name")) ?? "",
+                Sets = Json.AsInt(Json.Get(e, "sets")) ?? 0,
+                Reps = Json.AsString(Json.Get(e, "reps")) ?? "",
+                RestSeconds = Json.AsInt(Json.Get(e, "restSeconds")) ?? 0,
+                Notes = Json.AsString(Json.Get(e, "notes")) ?? "",
+            }),
+        }),
+        GeneralTips = ReadList(Json.Get(root, "generalTips"), t => Json.AsString(t) ?? ""),
+        Source = Json.AsString(Json.Get(root, "source")) ?? "",
+        Generator = Json.AsString(Json.Get(root, "generator")) ?? "",
+    };
+
+    /// <summary>Reads a JSON array; null items are skipped, a non-array value is an error.</summary>
+    private static List<T> ReadList<T>(object? value, Func<object, T> read)
+    {
+        if (value is null)
+            return new List<T>();
+        if (value is not IList items)
+            throw new FormatException("Expected a JSON array.");
+        var list = new List<T>(items.Count);
+        foreach (var item in items)
+        {
+            if (item is null)
+                continue;
+            if (typeof(T) != typeof(string) && !Json.IsObject(item))
+                throw new FormatException("Expected a JSON object.");
+            list.Add(read(item));
+        }
+        return list;
     }
 
     /// <summary>Models sometimes wrap JSON in ```json fences even when asked not to.</summary>
@@ -57,7 +118,7 @@ public static class PlanJson
         var lastFence = t.LastIndexOf("```", StringComparison.Ordinal);
         if (firstNewLine < 0 || lastFence <= firstNewLine)
             return t;
-        return t[(firstNewLine + 1)..lastFence].Trim();
+        return t.Substring(firstNewLine + 1, lastFence - firstNewLine - 1).Trim();
     }
 
     private static void Normalize(WorkoutPlan plan)
@@ -87,8 +148,8 @@ public static class PlanJson
                 e.Name = Clip(e.Name);
                 e.Reps = Clip(e.Reps);
                 e.Notes = Clip(e.Notes);
-                e.Sets = Math.Clamp(e.Sets, 1, 10);
-                e.RestSeconds = Math.Clamp(e.RestSeconds, 0, 600);
+                e.Sets = MathUtil.Clamp(e.Sets, 1, 10);
+                e.RestSeconds = MathUtil.Clamp(e.RestSeconds, 0, 600);
             }
         }
 
@@ -100,6 +161,6 @@ public static class PlanJson
     private static string Clip(string? s)
     {
         s = s?.Trim() ?? "";
-        return s.Length > MaxTextLength ? s[..MaxTextLength] : s;
+        return s.Length > MaxTextLength ? s.Substring(0, MaxTextLength) : s;
     }
 }

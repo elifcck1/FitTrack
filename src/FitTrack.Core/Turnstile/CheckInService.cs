@@ -1,3 +1,4 @@
+using FitTrack.Core.Common;
 using FitTrack.Core.Data;
 using FitTrack.Core.Models;
 
@@ -51,12 +52,12 @@ public sealed class CheckInService
     public const int MaxGateLength = 30;
 
     private readonly ITurnstileRepository _repo;
-    private readonly TimeProvider _clock;
+    private readonly IClock _clock;
 
-    public CheckInService(ITurnstileRepository repo, TimeProvider? clock = null, TimeSpan? duplicateWindow = null)
+    public CheckInService(ITurnstileRepository repo, IClock? clock = null, TimeSpan? duplicateWindow = null)
     {
         _repo = repo ?? throw new ArgumentNullException(nameof(repo));
-        _clock = clock ?? TimeProvider.System;
+        _clock = clock ?? SystemClock.Instance;
         DuplicateWindow = duplicateWindow ?? DefaultDuplicateWindow;
     }
 
@@ -69,7 +70,7 @@ public sealed class CheckInService
         gate = gate.Trim();
 
         // Whole seconds: Attendance.CheckInTime is DATETIME2(0), so what we compare is what we store.
-        var local = _clock.GetLocalNow().DateTime;
+        var local = _clock.Now;
         var now = new DateTime(local.Ticks - local.Ticks % TimeSpan.TicksPerSecond, local.Kind);
 
         if (!CheckInInputParser.TryParse(rawInput, out var input, out var error))

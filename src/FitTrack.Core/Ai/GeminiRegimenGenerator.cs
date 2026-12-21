@@ -1,7 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Net.Http;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace FitTrack.Core.Ai;
 
@@ -53,7 +53,7 @@ public sealed class GeminiException : Exception
 /// <summary>
 /// Calls the Gemini <c>generateContent</c> REST endpoint with HttpClient and
 /// asks for JSON that matches <see cref="WorkoutPlan"/> (structured output),
-/// then parses it with System.Text.Json.
+/// then parses it with <see cref="PlanJson"/>.
 /// </summary>
 /// <remarks>
 /// The API key travels in the <c>x-goog-api-key</c> header, not in the URL,
@@ -89,7 +89,7 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
 
         try
         {
-            var body = await SendAsync(request, key, timeoutCts.Token).ConfigureAwait(false);
+            var body = await SendAsync(request, key!, timeoutCts.Token).ConfigureAwait(false);
 
             var text = ExtractText(body);
             WorkoutPlan plan;
@@ -130,13 +130,13 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
         {
             using var message = new HttpRequestMessage(HttpMethod.Post, url)
             {
-                Content = JsonContent.Create(BuildBody(request)),
+                Content = new StringContent(Json.Serialize(BuildBody(request)), Encoding.UTF8, "application/json"),
             };
             // TryAddWithoutValidation: Headers.Add would put the value (the key) into a FormatException message.
             message.Headers.TryAddWithoutValidation("x-goog-api-key", key);
 
             using var response = await _http.SendAsync(message, ct).ConfigureAwait(false);
-            var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
                 return body;
 
@@ -165,7 +165,7 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
     };
 
     /// <summary>OpenAPI-style schema for structured output; mirrors <see cref="WorkoutPlan"/>.</summary>
-    internal static readonly JsonNode ResponseSchema = JsonNode.Parse("""
+    internal static readonly object ResponseSchema = Json.Parse("""
         {
           "type": "OBJECT",
           "properties": {
@@ -209,7 +209,7 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
         {
             return ExtractTextCore(responseBody);
         }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (ex is FormatException or InvalidOperationException or InvalidCastException)
         {
             // Wrong JSON types (e.g. "text": 5) end up here instead of crashing the form.
             throw new GeminiException(GeminiErrorKind.BadResponse, "Gemini returned a response in an unexpected format.", ex);
@@ -218,35 +218,35 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
 
     private static string ExtractTextCore(string responseBody)
     {
-        JsonNode? root;
+        object? root;
         try
         {
-            root = JsonNode.Parse(responseBody);
+            root = Json.Parse(responseBody);
         }
-        catch (JsonException ex)
+        catch (FormatException ex)
         {
             throw new GeminiException(GeminiErrorKind.BadResponse, "Gemini returned a response that is not JSON.", ex);
         }
 
-        var blockReason = root?["promptFeedback"]?["blockReason"]?.GetValue<string>();
+        var blockReason = Json.AsString(Json.Get(Json.Get(root, "promptFeedback"), "blockReason"));
         if (!string.IsNullOrEmpty(blockReason))
             throw new GeminiException(GeminiErrorKind.Blocked, $"Gemini refused the request ({blockReason}).");
 
-        var candidates = root?["candidates"] as JsonArray;
+        var candidates = Json.AsArray(Json.Get(root, "candidates"));
         var candidate = candidates is { Count: > 0 } ? candidates[0] : null;
-        if (candidate is null)
+        if (!Json.IsObject(candidate))
             throw new GeminiException(GeminiErrorKind.BadResponse, "Gemini returned no answer.");
 
-        var finish = candidate["finishReason"]?.GetValue<string>();
+        var finish = Json.AsString(Json.Get(candidate, "finishReason"));
         if (finish is "SAFETY" or "PROHIBITED_CONTENT" or "BLOCKLIST" or "SPII")
             throw new GeminiException(GeminiErrorKind.Blocked, $"Gemini stopped the answer ({finish}).");
 
-        var parts = candidate["content"]?["parts"] as JsonArray;
+        var parts = Json.AsArray(Json.Get(Json.Get(candidate, "content"), "parts"));
         var text = parts is null
             ? ""
-            : string.Concat(parts
-                .Where(p => p?["thought"]?.GetValue<bool>() != true)
-                .Select(p => p?["text"]?.GetValue<string>() ?? ""));
+            : string.Concat(parts.Cast<object?>()
+                .Where(p => Json.AsBool(Json.Get(p, "thought")) != true)
+                .Select(p => Json.AsString(Json.Get(p, "text")) ?? ""));
 
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -261,9 +261,9 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
         var apiMessage = "";
         try
         {
-            apiMessage = JsonNode.Parse(body)?["error"]?["message"]?.GetValue<string>() ?? "";
+            apiMessage = Json.AsString(Json.Get(Json.Get(Json.Parse(body), "error"), "message")) ?? "";
         }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        catch (FormatException)
         {
         }
         // Defensive: never let the key reach the screen, even if an error echoes it.
@@ -272,7 +272,7 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
 
         return (int)status switch
         {
-            400 when apiMessage.Contains("API key", StringComparison.OrdinalIgnoreCase) =>
+            400 when apiMessage.IndexOf("API key", StringComparison.OrdinalIgnoreCase) >= 0 =>
                 new GeminiException(GeminiErrorKind.Unauthorized, "The Gemini API key is not valid." + detail),
             // 403 also covers a valid key whose project may not use the API (e.g. free tier not available).
             401 or 403 => new GeminiException(GeminiErrorKind.Unauthorized, "Gemini refused requests from this key's project." + detail),
@@ -290,14 +290,14 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
     {
         if (string.IsNullOrWhiteSpace(message))
             return "";
-        var sentences = System.Text.RegularExpressions.Regex.Split(message.Trim(), @"(?<=\.)\s+")
-            .Where(s => !s.Contains("://", StringComparison.Ordinal));
+        var sentences = Regex.Split(message.Trim(), @"(?<=\.)\s+")
+            .Where(s => s.IndexOf("://", StringComparison.Ordinal) < 0);
         var text = string.Join(" ", sentences).Trim();
-        return text.Length <= 200 ? text : text[..197].TrimEnd() + "...";
+        return text.Length <= 200 ? text : text.Substring(0, 197).TrimEnd() + "...";
     }
 
     internal static string Redact(string text, string? secret) =>
         string.IsNullOrEmpty(secret) || string.IsNullOrEmpty(text)
             ? text
-            : text.Replace(secret, "***", StringComparison.Ordinal);
+            : text.Replace(secret, "***"); // string.Replace is ordinal
 }

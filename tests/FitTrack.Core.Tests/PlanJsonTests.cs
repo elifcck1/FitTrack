@@ -55,6 +55,40 @@ public class PlanJsonTests
     }
 
     [Fact]
+    public void Accepts_any_property_case_and_numbers_written_as_strings()
+    {
+        const string json = """
+            {"WeeklySchedule":[{"DAY":"Monday","Exercises":[{"Name":"Squat","Sets":"4","RestSeconds":"90"}]}]}
+            """;
+        var e = PlanJson.Parse(json).WeeklySchedule[0].Exercises[0];
+        Assert.Equal("Squat", e.Name);
+        Assert.Equal(4, e.Sets);
+        Assert.Equal(90, e.RestSeconds);
+    }
+
+    [Theory]
+    [InlineData("[1,2,3]")]
+    [InlineData("{\"title\":5,\"weeklySchedule\":[{\"day\":\"Monday\",\"exercises\":[{\"name\":\"Squat\"}]}]}")]
+    [InlineData("{\"weeklySchedule\":{\"day\":\"Monday\"}}")]
+    [InlineData("{\"weeklySchedule\":[{\"day\":\"Monday\",\"exercises\":[{\"name\":\"Squat\",\"sets\":3.5}]}]}")]
+    [InlineData("{\"weeklySchedule\":[{\"day\":\"Monday\",\"exercises\":[{\"name\":\"Squat\",\"sets\":\"many\"}]}]}")]
+    [InlineData("{\"weeklySchedule\":[\"Monday\"]}")]
+    public void Rejects_wrong_value_types(string json)
+    {
+        var ex = Assert.Throws<PlanFormatException>(() => PlanJson.Parse(json));
+        Assert.Equal("The plan is not valid JSON.", ex.Message);
+    }
+
+    [Fact]
+    public void Serializes_with_camel_case_names()
+    {
+        var json = PlanJson.Serialize(PlanJson.Parse(Samples.PlanJson));
+        Assert.Contains("\"weeklySchedule\":", json);
+        Assert.Contains("\"restSeconds\":90", json);
+        Assert.DoesNotContain("\"WeeklySchedule\"", json);
+    }
+
+    [Fact]
     public void Grid_rows_flatten_days_and_exercises()
     {
         var rows = PlanGridRow.From(PlanJson.Parse(Samples.PlanJson)).ToList();

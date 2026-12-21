@@ -89,14 +89,14 @@ public static class CheckInInputParser
         if (hasPlus)
         {
             if (d.Length == 12 && d.StartsWith("90", StringComparison.Ordinal))
-                phone10 = d[2..];
+                phone10 = d.Substring(2);
         }
         else if (d.Length == 10)
             phone10 = d;
         else if (d.Length == 11 && d[0] == '0')
-            phone10 = d[1..];
+            phone10 = d.Substring(1);
         else if (d.Length == 12 && d.StartsWith("90", StringComparison.Ordinal))
-            phone10 = d[2..];
+            phone10 = d.Substring(2);
 
         if (phone10 is null || phone10[0] != '5')
         {
@@ -117,7 +117,7 @@ public static class CheckInInputParser
     {
         if (string.IsNullOrWhiteSpace(stored))
             return null;
-        var d = new string(stored.Where(char.IsAsciiDigit).ToArray());
-        return d.Length >= 10 ? d[^10..] : null;
+        var d = new string(stored!.Where(c => c >= '0' && c <= '9').ToArray());
+        return d.Length >= 10 ? d.Substring(d.Length - 10) : null;
     }
 }

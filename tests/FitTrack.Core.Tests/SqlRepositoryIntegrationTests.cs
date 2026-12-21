@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using FitTrack.Core.Ai;
 using FitTrack.Core.Data;
 using FitTrack.Core.Turnstile;
-using Microsoft.Data.SqlClient;
+using System.Data.SqlClient;
 
 namespace FitTrack.Core.Tests;
 
@@ -41,7 +41,7 @@ public sealed class LocalDbDatabase : IDisposable
 
     public static bool IsAvailable => Available.Value;
 
-    public string Name { get; } = "FitTrackDB_Test_" + Guid.NewGuid().ToString("N")[..12];
+    public string Name { get; } = "FitTrackDB_Test_" + Guid.NewGuid().ToString("N").Substring(0, 12);
     public string ConnectionString => $"{Server};Initial Catalog={Name}";
 
     /// <summary>
@@ -73,7 +73,7 @@ public sealed class LocalDbDatabase : IDisposable
             return;
         var seedSql = seed.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) ? File.ReadAllText(FindScript(seed)) : seed;
         var script = (File.ReadAllText(FindScript("FitTrackDB_schema.sql")) + "\nGO\n" + seedSql)
-            .Replace("FitTrackDB", Name, StringComparison.Ordinal);
+            .Replace("FitTrackDB", Name); // string.Replace is ordinal
         using var conn = new SqlConnection(Server + ";Initial Catalog=master");
         conn.Open();
         foreach (var batch in Regex.Split(script, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase))

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace FitTrack.Core.Ai;
@@ -16,7 +15,6 @@ public static class PromptBuilder
 
     public static string BuildUserPrompt(RegimenRequest r)
     {
-        var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.AppendLine("Create a one-week gym workout regimen for this member.");
         sb.AppendLine();
@@ -24,10 +22,10 @@ public static class PromptBuilder
         sb.AppendLine($"- Experience level: {r.Level}");
         sb.AppendLine($"- Age: {r.Age}");
         sb.AppendLine($"- Gender: {r.Gender}");
-        sb.AppendLine(string.Create(inv, $"- Height: {r.HeightCm:0} cm, weight: {r.WeightKg:0.#} kg, BMI: {r.Bmi:0.0}"));
+        sb.AppendLine(FormattableString.Invariant($"- Height: {r.HeightCm:0} cm, weight: {r.WeightKg:0.#} kg, BMI: {r.Bmi:0.0}"));
         sb.AppendLine($"- Training days per week: {r.DaysPerWeek}");
         sb.AppendLine($"- Session length: about {r.SessionMinutes} minutes");
-        var limitations = string.IsNullOrWhiteSpace(r.Limitations) ? "none" : r.Limitations.Trim();
+        var limitations = string.IsNullOrWhiteSpace(r.Limitations) ? "none" : r.Limitations!.Trim();
         sb.AppendLine($"- Limitations / injuries: {limitations}");
         sb.AppendLine();
         sb.AppendLine("Rules:");

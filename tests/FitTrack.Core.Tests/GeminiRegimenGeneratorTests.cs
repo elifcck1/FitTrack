@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json.Nodes;
 using FitTrack.Core.Ai;
 
 namespace FitTrack.Core.Tests;
@@ -31,14 +30,16 @@ public class GeminiRegimenGeneratorTests
 
         await Create(handler).GenerateAsync(Samples.Request(days: 3));
 
-        var body = JsonNode.Parse(handler.LastRequestBody!)!;
-        Assert.Equal("application/json", body["generationConfig"]!["responseMimeType"]!.GetValue<string>());
-        Assert.NotNull(body["generationConfig"]!["responseSchema"]!["properties"]!["weeklySchedule"]);
-        var prompt = body["contents"]![0]!["parts"]![0]!["text"]!.GetValue<string>();
+        var body = Json.Parse(handler.LastRequestBody!);
+        var config = Json.Get(body, "generationConfig");
+        Assert.Equal("application/json", Json.AsString(Json.Get(config, "responseMimeType")));
+        Assert.NotNull(Json.Get(Json.Get(Json.Get(config, "responseSchema"), "properties"), "weeklySchedule"));
+        var firstPart = Json.AsArray(Json.Get(Json.AsArray(Json.Get(body, "contents"))![0], "parts"))![0];
+        var prompt = Json.AsString(Json.Get(firstPart, "text"))!;
         Assert.Contains("Muscle gain", prompt);
         Assert.Contains("exactly 3 training days", prompt);
         Assert.Contains("Mild knee pain", prompt);
-        Assert.NotNull(body["systemInstruction"]);
+        Assert.NotNull(Json.Get(body, "systemInstruction"));
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public class GeminiRegimenGeneratorTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.TooManyRequests, GeminiErrorKind.RateLimited)]
+    [InlineData((HttpStatusCode)429, GeminiErrorKind.RateLimited)]
     [InlineData(HttpStatusCode.Forbidden, GeminiErrorKind.Unauthorized)]
     [InlineData(HttpStatusCode.ServiceUnavailable, GeminiErrorKind.ServerError)]
     [InlineData(HttpStatusCode.NotFound, GeminiErrorKind.BadResponse)]
@@ -145,7 +146,7 @@ public class GeminiRegimenGeneratorTests
     [Fact]
     public async Task Rate_limit_is_not_retried()
     {
-        var handler = FakeHandler.Returning(HttpStatusCode.TooManyRequests, "{}");
+        var handler = FakeHandler.Returning((HttpStatusCode)429, "{}");
         await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
         Assert.Equal(1, handler.Calls);
     }
@@ -214,7 +215,7 @@ public class GeminiRegimenGeneratorTests
     public void Thought_parts_are_ignored()
     {
         var body = $$$"""
-            {"candidates":[{"content":{"parts":[{"text":"thinking...","thought":true},{"text":{{{System.Text.Json.JsonSerializer.Serialize(Samples.PlanJson)}}}}]}}]}
+            {"candidates":[{"content":{"parts":[{"text":"thinking...","thought":true},{"text":{{{Json.Serialize(Samples.PlanJson)}}}}]}}]}
             """;
         var text = GeminiRegimenGenerator.ExtractText(body);
         Assert.DoesNotContain("thinking", text);

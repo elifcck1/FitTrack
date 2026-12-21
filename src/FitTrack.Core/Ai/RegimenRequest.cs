@@ -52,9 +52,9 @@ public sealed record RegimenRequest(
         if (WeightKg is < 30 or > 250) errors.Add("Weight must be between 30 and 250 kg.");
         if (DaysPerWeek is < 1 or > 7) errors.Add("Training days must be between 1 and 7.");
         if (SessionMinutes is < 20 or > 180) errors.Add("Session length must be between 20 and 180 minutes.");
-        if (!Enum.IsDefined(Goal)) errors.Add("Unknown fitness goal.");
-        if (!Enum.IsDefined(Level)) errors.Add("Unknown experience level.");
-        if (!Enum.IsDefined(Gender)) errors.Add("Unknown gender.");
+        if (!Enum.IsDefined(typeof(FitnessGoal), Goal)) errors.Add("Unknown fitness goal.");
+        if (!Enum.IsDefined(typeof(ExperienceLevel), Level)) errors.Add("Unknown experience level.");
+        if (!Enum.IsDefined(typeof(Gender), Gender)) errors.Add("Unknown gender.");
         if (Limitations is { Length: > MaxLimitationsLength })
             errors.Add($"Limitations text must be at most {MaxLimitationsLength} characters.");
         return errors;

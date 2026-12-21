@@ -1,6 +1,6 @@
 using System.Data;
 using FitTrack.Core.Models;
-using Microsoft.Data.SqlClient;
+using System.Data.SqlClient;
 
 namespace FitTrack.Core.Data;
 
@@ -19,8 +19,8 @@ public sealed class SqlPlanRepository : IPlanRepository
 
     public async Task<int> SavePlanAsync(int memberId, string fitnessGoal, string planDetailsJson, DateTime generatedDate, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(_connectionString);
-        await using var cmd = new SqlCommand("""
+        using var conn = new SqlConnection(_connectionString);
+        using var cmd = new SqlCommand("""
             INSERT INTO dbo.MemberPlans (MemberID, FitnessGoal, PlanDetails, GeneratedDate)
             OUTPUT INSERTED.PlanID
             VALUES (@MemberID, @FitnessGoal, @PlanDetails, @GeneratedDate);
@@ -35,8 +35,8 @@ public sealed class SqlPlanRepository : IPlanRepository
 
     public async Task<IReadOnlyList<MemberPlan>> GetPlansForMemberAsync(int memberId, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(_connectionString);
-        await using var cmd = new SqlCommand("""
+        using var conn = new SqlConnection(_connectionString);
+        using var cmd = new SqlCommand("""
             SELECT PlanID, MemberID, FitnessGoal, PlanDetails, GeneratedDate
             FROM dbo.MemberPlans
             WHERE MemberID = @MemberID
@@ -44,7 +44,7 @@ public sealed class SqlPlanRepository : IPlanRepository
             """, conn);
         cmd.Parameters.Add("@MemberID", SqlDbType.Int).Value = memberId;
         await conn.OpenAsync(ct).ConfigureAwait(false);
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         var list = new List<MemberPlan>();
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
@@ -62,8 +62,8 @@ public sealed class SqlPlanRepository : IPlanRepository
 
     public async Task<bool> DeletePlanAsync(int planId, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(_connectionString);
-        await using var cmd = new SqlCommand("DELETE FROM dbo.MemberPlans WHERE PlanID = @PlanID;", conn);
+        using var conn = new SqlConnection(_connectionString);
+        using var cmd = new SqlCommand("DELETE FROM dbo.MemberPlans WHERE PlanID = @PlanID;", conn);
         cmd.Parameters.Add("@PlanID", SqlDbType.Int).Value = planId;
         await conn.OpenAsync(ct).ConfigureAwait(false);
         return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
@@ -74,9 +74,9 @@ public sealed class SqlPlanRepository : IPlanRepository
     {
         try
         {
-            await using var conn = new SqlConnection(connectionString);
+            using var conn = new SqlConnection(connectionString);
             await conn.OpenAsync(ct).ConfigureAwait(false);
-            await using var cmd = new SqlCommand(
+            using var cmd = new SqlCommand(
                 "SELECT COUNT(*) FROM sys.tables WHERE name IN ('Members', 'Attendance', 'MemberPlans');", conn);
             return (int)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false))! == 3;
         }

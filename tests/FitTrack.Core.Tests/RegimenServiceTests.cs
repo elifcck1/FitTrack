@@ -21,7 +21,7 @@ public class RegimenServiceTests
     [Fact]
     public async Task Falls_back_to_template_when_gemini_fails()
     {
-        var handler = FakeHandler.Returning(HttpStatusCode.TooManyRequests, "{}");
+        var handler = FakeHandler.Returning((HttpStatusCode)429, "{}");
         var service = new RegimenService(new GeminiRegimenGenerator(new HttpClient(handler), new FakeKeySource()));
 
         var result = await service.GenerateAsync(Samples.Request(days: 4));

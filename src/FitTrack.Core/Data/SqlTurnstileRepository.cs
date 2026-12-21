@@ -1,6 +1,7 @@
 using System.Data;
+using FitTrack.Core.Common;
 using FitTrack.Core.Models;
-using Microsoft.Data.SqlClient;
+using System.Data.SqlClient;
 
 namespace FitTrack.Core.Data;
 
@@ -32,21 +33,21 @@ public sealed class SqlTurnstileRepository : ITurnstileRepository
 
     public async Task<Member?> FindMemberByIdAsync(int memberId, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(_connectionString);
-        await using var cmd = new SqlCommand(MemberSelect + " WHERE m.MemberID = @MemberID;", conn);
+        using var conn = new SqlConnection(_connectionString);
+        using var cmd = new SqlCommand(MemberSelect + " WHERE m.MemberID = @MemberID;", conn);
         cmd.Parameters.Add("@MemberID", SqlDbType.Int).Value = memberId;
         await conn.OpenAsync(ct).ConfigureAwait(false);
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         return await reader.ReadAsync(ct).ConfigureAwait(false) ? ReadMember(reader) : null;
     }
 
     public async Task<IReadOnlyList<Member>> FindMembersByPhoneAsync(string phone10, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(_connectionString);
-        await using var cmd = new SqlCommand(MemberSelect + $" WHERE {PhoneDigits} = @Phone;", conn);
+        using var conn = new SqlConnection(_connectionString);
+        using var cmd = new SqlCommand(MemberSelect + $" WHERE {PhoneDigits} = @Phone;", conn);
         cmd.Parameters.Add("@Phone", SqlDbType.NVarChar, 20).Value = phone10;
         await conn.OpenAsync(ct).ConfigureAwait(false);
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         var list = new List<Member>();
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
             list.Add(ReadMember(reader));
@@ -55,8 +56,8 @@ public sealed class SqlTurnstileRepository : ITurnstileRepository
 
     public async Task<DateTime?> GetLastCheckInAsync(int memberId, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(_connectionString);
-        await using var cmd = new SqlCommand(
+        using var conn = new SqlConnection(_connectionString);
+        using var cmd = new SqlCommand(
             "SELECT MAX(CheckInTime) FROM dbo.Attendance WHERE MemberID = @MemberID;", conn);
         cmd.Parameters.Add("@MemberID", SqlDbType.Int).Value = memberId;
         await conn.OpenAsync(ct).ConfigureAwait(false);
@@ -66,8 +67,8 @@ public sealed class SqlTurnstileRepository : ITurnstileRepository
 
     public async Task<AttendanceRecord> AddCheckInAsync(int memberId, DateTime checkInTime, string gate, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(_connectionString);
-        await using var cmd = new SqlCommand("""
+        using var conn = new SqlConnection(_connectionString);
+        using var cmd = new SqlCommand("""
             INSERT INTO dbo.Attendance (MemberID, CheckInTime, TurnstileGate)
             OUTPUT INSERTED.AttendanceID
             VALUES (@MemberID, @CheckInTime, @Gate);
@@ -78,7 +79,7 @@ public sealed class SqlTurnstileRepository : ITurnstileRepository
         cmd.Parameters.Add("@CheckInTime", SqlDbType.DateTime2).Value = checkInTime;
         cmd.Parameters.Add("@Gate", SqlDbType.NVarChar, Turnstile.CheckInService.MaxGateLength).Value = gate;
         await conn.OpenAsync(ct).ConfigureAwait(false);
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await reader.ReadAsync(ct).ConfigureAwait(false);
         var id = reader.GetInt32(0);
         var name = "";
@@ -96,16 +97,16 @@ public sealed class SqlTurnstileRepository : ITurnstileRepository
 
     public async Task<IReadOnlyList<AttendanceRecord>> GetRecentCheckInsAsync(int count, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(_connectionString);
-        await using var cmd = new SqlCommand("""
+        using var conn = new SqlConnection(_connectionString);
+        using var cmd = new SqlCommand("""
             SELECT TOP (@Count) a.AttendanceID, a.MemberID, m.FullName, a.CheckInTime, a.TurnstileGate
             FROM dbo.Attendance AS a
             INNER JOIN dbo.Members AS m ON m.MemberID = a.MemberID
             ORDER BY a.CheckInTime DESC, a.AttendanceID DESC;
             """, conn);
-        cmd.Parameters.Add("@Count", SqlDbType.Int).Value = Math.Clamp(count, 1, 500);
+        cmd.Parameters.Add("@Count", SqlDbType.Int).Value = MathUtil.Clamp(count, 1, 500);
         await conn.OpenAsync(ct).ConfigureAwait(false);
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         var list = new List<AttendanceRecord>();
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {

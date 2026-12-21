@@ -1,3 +1,5 @@
+using FitTrack.Core.Common;
+
 namespace FitTrack.Core.Ai;
 
 /// <summary>
@@ -24,7 +26,7 @@ public sealed class OfflineTemplateLibrary : IRegimenGenerator
         var dose = DoseFor(request.Goal, request.Level);
         var days = WeekdaysFor(request.DaysPerWeek);
         var split = SplitFor(request.Goal, request.DaysPerWeek);
-        var perDay = Math.Clamp(request.SessionMinutes / 10, 4, 8);
+        var perDay = MathUtil.Clamp(request.SessionMinutes / 10, 4, 8);
 
         var plan = new WorkoutPlan
         {
@@ -60,7 +62,7 @@ public sealed class OfflineTemplateLibrary : IRegimenGenerator
         if (request.Goal == FitnessGoal.WeightLoss)
             plan.GeneralTips.Add("Combine training with a moderate calorie deficit; ask a dietitian for a meal plan.");
         if (!string.IsNullOrWhiteSpace(request.Limitations))
-            plan.GeneralTips.Add($"Limitation noted ({request.Limitations.Trim()}): a trainer should check and adapt this template before the first session.");
+            plan.GeneralTips.Add($"Limitation noted ({request.Limitations!.Trim()}): a trainer should check and adapt this template before the first session.");
 
         return plan;
     }

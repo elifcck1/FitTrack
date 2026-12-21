@@ -5,8 +5,8 @@ namespace FitTrack.Core.Tests;
 public class OfflineTemplateLibraryTests
 {
     public static IEnumerable<object[]> AllCombinations() =>
-        from goal in Enum.GetValues<FitnessGoal>()
-        from level in Enum.GetValues<ExperienceLevel>()
+        from goal in Enum.GetValues(typeof(FitnessGoal)).Cast<FitnessGoal>()
+        from level in Enum.GetValues(typeof(ExperienceLevel)).Cast<ExperienceLevel>()
         from days in Enumerable.Range(1, 7)
         select new object[] { goal, level, days };
 

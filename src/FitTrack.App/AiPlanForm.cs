@@ -76,7 +76,7 @@ internal sealed class AiPlanForm : Form
 
         Text = "FitTrack – AI workout regimen";
         Theme.ApplyForm(this);
-        ClientSize = new Size(1180, 760);
+        ClientSize = new Size(1180, 820);
         MinimumSize = new Size(960, 620);
 
         FillCombos();

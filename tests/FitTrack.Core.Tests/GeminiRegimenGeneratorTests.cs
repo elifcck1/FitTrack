@@ -91,6 +91,35 @@ public class GeminiRegimenGeneratorTests
     }
 
     [Fact]
+    public async Task Free_tier_unavailable_error_is_short_and_readable()
+    {
+        // Text Google returned on 2026-12-21 for a key whose project has no billing.
+        var handler = FakeHandler.Returning(HttpStatusCode.Forbidden, """
+            {"error":{"code":403,"message":"The Gemini API free tier is not available for this project. To use the Gemini API, please set up billing to upgrade to the paid tier at https://aistudio.google.com/billing. For more information, see https://aistudio.google.com/docs/troubleshooting#project-unavailable.","status":"PERMISSION_DENIED"}}
+            """);
+
+        var ex = await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
+
+        Assert.Equal(GeminiErrorKind.Unauthorized, ex.Kind);
+        Assert.Equal("Gemini refused requests from this key's project. The Gemini API free tier is not available for this project.", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("Short message.", "Short message.")]
+    [InlineData("Only a link: https://x.y/z.", "")]
+    public void Shorten_for_screen_drops_link_sentences(string input, string expected) =>
+        Assert.Equal(expected, GeminiRegimenGenerator.ShortenForScreen(input));
+
+    [Fact]
+    public void Shorten_for_screen_clips_long_text()
+    {
+        var shortened = GeminiRegimenGenerator.ShortenForScreen(new string('a', 500));
+        Assert.Equal(200, shortened.Length);
+        Assert.EndsWith("...", shortened);
+    }
+
+    [Fact]
     public async Task Slow_answer_times_out()
     {
         var handler = new FakeHandler(async (_, ct) =>

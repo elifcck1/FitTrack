@@ -241,22 +241,37 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
         {
             apiMessage = JsonNode.Parse(body)?["error"]?["message"]?.GetValue<string>() ?? "";
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
         }
         // Defensive: never let the key reach the screen, even if an error echoes it.
-        apiMessage = Redact(apiMessage, key);
+        apiMessage = ShortenForScreen(Redact(apiMessage, key));
         var detail = string.IsNullOrWhiteSpace(apiMessage) ? "" : " " + apiMessage;
 
         return (int)status switch
         {
             400 when apiMessage.Contains("API key", StringComparison.OrdinalIgnoreCase) =>
-                new GeminiException(GeminiErrorKind.Unauthorized, "The Gemini API key was rejected." + detail),
-            401 or 403 => new GeminiException(GeminiErrorKind.Unauthorized, "The Gemini API key was rejected." + detail),
+                new GeminiException(GeminiErrorKind.Unauthorized, "The Gemini API key is not valid." + detail),
+            // 403 also covers a valid key whose project may not use the API (e.g. free tier not available).
+            401 or 403 => new GeminiException(GeminiErrorKind.Unauthorized, "Gemini refused requests from this key's project." + detail),
             429 => new GeminiException(GeminiErrorKind.RateLimited, "Gemini rate limit or quota reached. Try again later." + detail),
             >= 500 => new GeminiException(GeminiErrorKind.ServerError, $"Gemini service error ({(int)status})." + detail),
             _ => new GeminiException(GeminiErrorKind.BadResponse, $"Gemini request failed ({(int)status})." + detail),
         };
+    }
+
+    /// <summary>
+    /// Google's error texts end with sentences full of links; they overflow the
+    /// status area. Keep the sentences without links, at most 200 characters.
+    /// </summary>
+    internal static string ShortenForScreen(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return "";
+        var sentences = System.Text.RegularExpressions.Regex.Split(message.Trim(), @"(?<=\.)\s+")
+            .Where(s => !s.Contains("://", StringComparison.Ordinal));
+        var text = string.Join(" ", sentences).Trim();
+        return text.Length <= 200 ? text : text[..197].TrimEnd() + "...";
     }
 
     internal static string Redact(string text, string? secret) =>

@@ -1,22 +1,33 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using FitTrack.Services;
 
 namespace FitTrack
 {
     internal static class Program
     {
-        /// <summary>
-        /// Uygulamanın ana girdi noktası.
-        /// </summary>
         [STAThread]
         static void Main()
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new LoginForm());
+
+            while (true)
+            {
+                Session.Clear();
+
+                using (var login = new LoginForm())
+                {
+                    if (login.ShowDialog() != DialogResult.OK)
+                        break;
+                }
+
+                // Zeynep'in MainForm'u gelince bu satırın başındaki // işaretini kaldır:
+                // Application.Run(new MainForm());
+
+                if (!Session.LogoutRequested)
+                    break;
+            }
         }
     }
 }

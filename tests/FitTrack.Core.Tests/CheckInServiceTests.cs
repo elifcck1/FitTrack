@@ -106,6 +106,22 @@ public class CheckInServiceTests
     }
 
     [Fact]
+    public async Task Stored_time_is_whole_seconds_and_a_slightly_later_stored_time_is_still_a_duplicate()
+    {
+        var clock = new ManualClock(Now.AddMilliseconds(700));
+        var store = InMemoryFitTrackStore.WithSampleData(Now);
+        var service = new CheckInService(store, clock);
+
+        await service.CheckInAsync("1", Gate);
+        Assert.Equal(Now, store.Attendance[0].CheckInTime);
+
+        // Simulate SQL rounding the stored value up by a second.
+        await store.AddCheckInAsync(6, Now.AddSeconds(1), Gate);
+        var again = await service.CheckInAsync("6", Gate);
+        Assert.Equal(CheckInStatus.AlreadyCheckedIn, again.Status);
+    }
+
+    [Fact]
     public async Task Scan_after_window_is_a_new_visit()
     {
         var (service, store, clock) = Create();

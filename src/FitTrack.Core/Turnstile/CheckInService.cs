@@ -67,7 +67,9 @@ public sealed class CheckInService
             throw new ArgumentException("Gate name must be 1-50 characters.", nameof(gate));
         gate = gate.Trim();
 
-        var now = _clock.GetLocalNow().DateTime;
+        // Whole seconds: Attendance.CheckInTime is DATETIME2(0), so what we compare is what we store.
+        var local = _clock.GetLocalNow().DateTime;
+        var now = new DateTime(local.Ticks - local.Ticks % TimeSpan.TicksPerSecond, local.Kind);
 
         if (!CheckInInputParser.TryParse(rawInput, out var input, out var error))
             return Deny(DenyReason.InvalidInput, error, now);
@@ -102,7 +104,8 @@ public sealed class CheckInService
             : "";
 
         var last = await _repo.GetLastCheckInAsync(member.MemberId, ct).ConfigureAwait(false);
-        if (last is { } lastTime && now - lastTime >= TimeSpan.Zero && now - lastTime < DuplicateWindow)
+        // Duration(): a stored time a moment "ahead" (rounding, two PCs with slightly different clocks) still counts.
+        if (last is { } lastTime && (now - lastTime).Duration() < DuplicateWindow)
         {
             return new CheckInResult(CheckInStatus.AlreadyCheckedIn, DenyReason.None,
                 $"Already checked in at {lastTime:HH:mm}.{expiryNote}", now, member, daysRemaining);

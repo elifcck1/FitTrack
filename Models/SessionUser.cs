@@ -1,6 +1,6 @@
-﻿namespace FitTrack.Models
+namespace FitTrack.Models
 {
-    public class User
+    public class SessionUser
     {
         public int UserID { get; set; }
         public string Username { get; set; }

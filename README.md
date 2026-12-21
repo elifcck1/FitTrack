@@ -16,18 +16,16 @@ Course instructor: Asst. Prof. Dr. Mehmet Sevi.
 1. Clone the repo and open `FitTrack.slnx` in Visual Studio.
 2. Work on your own branch (`git checkout -b feature/<your-module>`). **No direct pushes to `master`**; open a pull request.
 3. Connection string name: `FitTrackDB` (in `App.config`).
-4. Default users (SHA256, uppercase HEX password hash):
-   - `admin` / `Admin123` (Admin)
-   - `staff` / `Staff123` (Staff)
+4. Sample database users (SHA256, uppercase HEX password hash):
+   - `admin` / `admin123` (Admin)
+   - `resepsiyon1` (Staff)
 
 ## Database setup
 
 In Visual Studio, open SQL Server Object Explorer, connect to `(localdb)\MSSQLLocalDB` and run these scripts in order:
 
-1. `database/FitTrackDB_schema.sql`
-2. `database/FitTrackDB_sample_data.sql`
-
-Note: the sample users do not match the default users above yet.
+1. `Database/FitTrackDB_schema.sql`
+2. `Database/FitTrackDB_sample_data.sql`
 
 ## Auth / session
 
@@ -53,7 +51,7 @@ For staff-restricted buttons use: `if (!Session.IsAdmin) button.Enabled = false;
 | Module | Status |
 |---|---|
 | Login, session, AuthService | Done |
-| Database layer and SQL scripts | Added; login connection pending |
-| Turnstile and AI workout plan screens | Merged; waiting for main menu |
-| MainForm integration | Waiting for Zeynep |
+| Database layer and SQL scripts | Done (login connected; dashboard wiring pending) |
+| Turnstile and AI workout plan screens | Done |
+| MainForm integration | Done |
 | Others | Each member updates their own row |

@@ -1,6 +1,6 @@
 FitTrack (BMI3144 Görsel Programlama) - TAKIM REHBERİ
 =====================================================
-Hazırlayan: Mert Can Asal - 21.12.2026
+Hazırlayan: Mert Can Asal - 21.12.2026 (Elif'in README'sine göre güncellendi)
 Herkesin bir kez okuması yeterli. Değişen bir şey olursa bu dosyayı güncelleyin.
 
 
@@ -8,9 +8,11 @@ Herkesin bir kez okuması yeterli. Değişen bir şey olursa bu dosyayı güncel
 -------------------------
 Depo: https://github.com/elifcck1/FitTrack (gizli, sadece takım)
 
-  master              Elif'in proje iskeleti: FitTrack.slnx + FitTrack.csproj
-                      (.NET Framework 4.8, Windows Forms, boş LoginForm).
+  master              Elif'in projesi: FitTrack.slnx + FitTrack.csproj
+                      (.NET Framework 4.8, Windows Forms). Giriş ekranı,
+                      AuthService ve Session hazır (Elif'in PR #1'i).
                       Ana dal budur. Son çalışan sürüm burada olacak.
+                      Genel bilgi ve modül durumları: README.md (Elif).
 
   mert/ai-turnstile   Mert'in modülü (turnike giriş ekranı + Gemini AI program
                       üretici), Esma'nın veritabanı katmanı ve veritabanı
@@ -104,10 +106,16 @@ Elif master'ı .NET Framework 4.8 ile açtı. Herkes kendi formunu bu projeye
    çalıştırmanız yeterli.
 4. FitTrack.slnx'i açın, F5 ile çalıştırın.
 
-Örnek giriş bilgileri (sadece demo için, gerçek şifre değil):
-  kullanıcı adı "admin". Şifresini Esma'ya sorun, şifreler SHA-256 özeti olarak
-  saklanıyor. Gerçek kişilere ait veri (isim, telefon) KULLANMAYIN, sadece
-  uydurma veri.
+Giriş bilgileri (README'ye göre, sadece demo için):
+  admin / Admin123   (Admin)
+  staff / Staff123   (Staff)
+  Şifreler SHA-256 özeti olarak (büyük harf HEX) saklanıyor.
+  DİKKAT: Şu anki örnek veri betiğinde (FitTrackDB_sample_data.sql) kullanıcılar
+  farklı: admin şifresi "admin123", ikinci kullanıcı "resepsiyon1". Esma ile
+  konuşulup betik README'ye uydurulana kadar veritabanından admin/Admin123 ile
+  giriş yapılamaz.
+  Yetki kontrolü için (README): if (!Session.IsAdmin) button.Enabled = false;
+Gerçek kişilere ait veri (isim, telefon) KULLANMAYIN, sadece uydurma veri.
 
 
 5) GEMINI API ANAHTARI (sadece AI ekranı için)
@@ -126,13 +134,15 @@ Elif master'ı .NET Framework 4.8 ile açtı. Herkes kendi formunu bu projeye
 
 6) GITHUB'A PUSH ETMEDEN ÖNCE - KURALLAR
 ----------------------------------------
-1. MASTER'A DOĞRUDAN PUSH YOK. Herkes kendi dalında çalışır:
-     isim/konu   örnek: ilayda/member-crud, shehap/attendance-log
+1. MASTER'A DOĞRUDAN PUSH YOK. Herkes kendi dalında çalışır (README kuralı):
+     feature/<modül>   örnek: feature/member-crud, feature/attendance-log
    Bitince GitHub'da Pull Request (PR) açın, Elif birleştirir.
+   (Mert'in dalı bu kural yazılmadan önce mert/ai-turnstile adıyla açıldı,
+   o da PR ile birleşecek.)
 2. Çalışmaya başlamadan önce master'daki yenilikleri alın:
      git checkout master
      git pull
-     git checkout ilayda/member-crud
+     git checkout feature/member-crud
      git merge master
 3. Commit'ten önce MUTLAKA bakın:
      git status          hangi dosyalar değişmiş?
@@ -195,12 +205,12 @@ olsun. Son gün birleştirme yapmak çakışma riski demek.
 9) KOMUT ÖZETİ
 --------------
   git clone https://github.com/elifcck1/FitTrack.git   depoyu indir
-  git checkout -b isim/konu       yeni dal aç (master'dayken)
+  git checkout -b feature/modul   yeni dal aç (master'dayken)
   git status                      ne değişti?
   git add Forms/BenimFormum.cs    dosya ekle (tek tek)
   git diff --staged               eklenenleri kontrol et
   git commit -m "Ne yaptım"       kaydet
-  git push -u origin isim/konu    ilk push
+  git push -u origin feature/modul   ilk push
   git push                        sonraki push'lar
   git checkout master            master'a geç
   git pull                        master'ı güncelle

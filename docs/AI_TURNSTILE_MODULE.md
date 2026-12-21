@@ -14,28 +14,32 @@ This module covers two parts of FitTrack:
 | `src/FitTrack.Core` | Class library (`net8.0`). Turnstile rules, Gemini client, offline templates and the ADO.NET repositories. Contains no UI code. |
 | `src/FitTrack.App` | WinForms (`net8.0-windows`). `TurnstileForm`, `AiPlanForm` and a temporary `LauncherForm`. |
 | `tests/FitTrack.Core.Tests` | xUnit tests: unit tests that need no database, network or API key, plus LocalDB integration tests. |
-| `database/FitTrackDB_dev_schema.sql` | Script copy of the team schema in Esma's `FitTrackDB.mdf` (same tables, columns, keys and indexes), plus fictional sample members. Used by the integration tests. |
+| `src/FitTrack.Data` | Esma's database layer (`DatabaseHelper`, `DashboardAnalytics`, entity models), added unchanged. |
+| `database/FitTrackDB_schema.sql` | Script copy of the team schema in Esma's `FitTrackDB.mdf` (same tables, columns, keys and indexes). Creates `FitTrackDB` with empty tables. |
+| `database/FitTrackDB_sample_data.sql` | Esma's sample data, exported from her `FitTrackDB.mdf`. Dates are relative to the day the script runs, so the turnstile cases stay the same. |
 
 Open `FitTrack.sln` in Visual Studio 2022 (17.8 or later; .NET 8).
 
 ## Running it
 
-1. **Database.** Run `database/FitTrackDB_dev_schema.sql` against `(localdb)\MSSQLLocalDB`. In Visual Studio, use SQL Server Object Explorer, then New Query. From a terminal:
-   `sqlcmd -S "(localdb)\MSSQLLocalDB" -f 65001 -i database\FitTrackDB_dev_schema.sql`
+1. **Database.** Run `database/FitTrackDB_schema.sql`, then `database/FitTrackDB_sample_data.sql`, against `(localdb)\MSSQLLocalDB`. In Visual Studio, use SQL Server Object Explorer, then New Query. From a terminal:
+   `sqlcmd -S "(localdb)\MSSQLLocalDB" -f 65001 -i database\FitTrackDB_schema.sql,database\FitTrackDB_sample_data.sql`
    The connection string is in `src/FitTrack.App/App.config` under the name `FitTrackDB`.
 2. **Gemini key (optional).** Create a key at https://aistudio.google.com/apikey. Use a project without billing so the app stays on the free tier. Run `setx FITTRACK_GEMINI_API_KEY "<key>"`, then restart Visual Studio. The key is read only from this environment variable. It is never stored in the repository or in App.config. Without a key, the AI form uses the offline templates and says so on screen. The variable is not called `GEMINI_API_KEY` on purpose: other tools read that name, and a machine-wide FitTrack key would replace their key.
 3. Start `FitTrack.App`. Add `--demo` (Project properties, then Debug, then Command line arguments) to use in-memory sample data without LocalDB. If the database can't be reached, the app offers demo mode itself.
 
-The sample members cover every turnstile case:
+Esma's sample members (from `FitTrackDB_sample_data.sql`):
 
 | ID | Phone | Result |
 |---|---|---|
-| 1 | 0532 111 22 33 | Granted |
-| 2 | 0542 111 22 33 | Granted, ends in 3 days (amber) |
-| 3 | 0555 000 11 22 | Denied: expired |
-| 4 | 0533 444 55 66 | Denied: inactive |
-| 5 | 0544 777 88 99 | Denied: not started yet |
-| 6 | 0530 999 00 11 | Granted |
+| 1 | 0500 111 22 33 | Granted |
+| 2 | 0500 222 33 44 | Granted, ends in 5 days (amber) |
+| 3 | 0500 333 44 55 | Granted, ends in 3 days (amber) |
+| 4 | 0500 444 55 66 | Granted |
+| 5 | 0500 555 66 77 | Denied: expired |
+| 6 | 0500 666 77 88 | Denied: inactive |
+
+Demo mode (`--demo`) uses its own in-memory members instead, including a "not started yet" member and two members sharing one phone number.
 
 ## Turnstile rules (`CheckInService`)
 
@@ -69,4 +73,6 @@ dotnet test
 
 The tests call Gemini through a fake `HttpMessageHandler` with a fake key, so they never read `FITTRACK_GEMINI_API_KEY` and never use the network.
 
-`SqlRepositoryIntegrationTests` checks the real ADO.NET code against LocalDB. Each run creates a temporary `FitTrackDB_Test_…` database from the dev schema script and drops it afterwards, so `FitTrackDB` itself is never touched. On a machine without LocalDB these tests are skipped, not failed.
+`SqlRepositoryIntegrationTests` checks the real ADO.NET code against LocalDB. Each run creates a temporary `FitTrackDB_Test_…` database from `FitTrackDB_schema.sql` and drops it afterwards, so `FitTrackDB` itself is never touched. On a machine without LocalDB these tests are skipped, not failed.
+
+`SampleDataScriptTests` loads `FitTrackDB_sample_data.sql` into such a temporary database and checks the turnstile results in the table above.

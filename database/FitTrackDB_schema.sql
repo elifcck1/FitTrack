@@ -1,18 +1,18 @@
 /*
-    FitTrackDB – development copy of the team schema
-    ------------------------------------------------
-    The real database is Esma's FitTrackDB.mdf (Database & Analytics).
-    This script recreates the same tables, columns, keys and indexes
-    (checked against her .mdf on 2026-12-21) so that the AI/turnstile
-    module and its integration tests run against the same shape without
-    needing her file. If her schema changes, update this script to match.
+    FitTrackDB – schema (tables, keys, indexes; no data)
+    ----------------------------------------------------
+    The team schema designed by Esma Arıcı (Database & Analytics), written
+    as a script from her FitTrackDB.mdf (checked 2026-12-21). A script is
+    kept in git instead of the .mdf file: binary database files change on
+    every run and cannot be merged.
 
-    Run once (Visual Studio > SQL Server Object Explorer > (localdb)\MSSQLLocalDB
-    > New Query, or from a terminal):
-        sqlcmd -S "(localdb)\MSSQLLocalDB" -f 65001 -i database\FitTrackDB_dev_schema.sql
+    Create the database (Visual Studio > SQL Server Object Explorer >
+    (localdb)\MSSQLLocalDB > New Query, or from a terminal):
+        sqlcmd -S "(localdb)\MSSQLLocalDB" -f 65001 -i database\FitTrackDB_schema.sql
+        sqlcmd -S "(localdb)\MSSQLLocalDB" -f 65001 -i database\FitTrackDB_sample_data.sql
 
-    Safe to run again: it only creates what is missing and seeds sample data
-    only when dbo.Members is empty. All sample people are fictional.
+    Safe to run again: it only creates what is missing.
+    If the schema changes, change it here so everyone gets the same tables.
 */
 
 IF DB_ID(N'FitTrackDB') IS NULL
@@ -91,33 +91,4 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_MemberPlans_MemberID')
     CREATE INDEX IX_MemberPlans_MemberID ON dbo.MemberPlans (MemberID);
-GO
-
-/* ---------- synthetic sample data (only if empty) ---------- */
-
-IF NOT EXISTS (SELECT 1 FROM dbo.Packages)
-    INSERT INTO dbo.Packages (PackageName, DurationDays, Price) VALUES
-        (N'Aylık Standart',   30,  1250.00),
-        (N'3 Aylık Avantaj',  90,  3300.00),
-        (N'Yıllık VIP',      365, 10800.00);
-GO
-
-IF NOT EXISTS (SELECT 1 FROM dbo.Members)
-BEGIN
-    DECLARE @today DATE = CAST(GETDATE() AS DATE);
-    DECLARE @monthly INT   = (SELECT PackageID FROM dbo.Packages WHERE PackageName = N'Aylık Standart');
-    DECLARE @quarterly INT = (SELECT PackageID FROM dbo.Packages WHERE PackageName = N'3 Aylık Avantaj');
-    DECLARE @annual INT    = (SELECT PackageID FROM dbo.Packages WHERE PackageName = N'Yıllık VIP');
-
-    -- One member per turnstile case: active, expiring soon, expired,
-    -- inactive and not started yet. Phone numbers are stored in different
-    -- formats on purpose (the turnstile compares the last 10 digits).
-    INSERT INTO dbo.Members (PackageID, FullName, PhoneNumber, StartDate, EndDate, IsActive) VALUES
-        (@quarterly, N'Ahmet Yılmaz',  N'0532 111 22 33',    DATEADD(DAY, -20, @today),  DATEADD(DAY, 70, @today),  1),
-        (@monthly,   N'Ayşe Demir',    N'05421112233',       DATEADD(DAY, -27, @today),  DATEADD(DAY, 3, @today),   1),
-        (@monthly,   N'Mehmet Kaya',   N'+90 555 000 11 22', DATEADD(DAY, -40, @today),  DATEADD(DAY, -10, @today), 1),
-        (@annual,    N'Zeynep Arslan', N'0533 444 55 66',    DATEADD(DAY, -100, @today), DATEADD(DAY, 265, @today), 0),
-        (@monthly,   N'Can Öztürk',    N'0544 777 88 99',    DATEADD(DAY, 5, @today),    DATEADD(DAY, 35, @today),  1),
-        (@annual,    N'Elif Şahin',    N'0530 999 00 11',    DATEADD(DAY, -200, @today), DATEADD(DAY, 165, @today), 1);
-END
 GO

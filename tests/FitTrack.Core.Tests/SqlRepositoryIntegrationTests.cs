@@ -17,7 +17,8 @@ public sealed class LocalDbFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// Creates a throw-away database from database/FitTrackDB_dev_schema.sql and
+/// Creates a throw-away database from database/FitTrackDB_schema.sql (plus the
+/// given seed: the test members by default, or a script from database/) and
 /// drops it afterwards, so the real FitTrackDB is never touched.
 /// </summary>
 public sealed class LocalDbDatabase : IDisposable
@@ -43,11 +44,36 @@ public sealed class LocalDbDatabase : IDisposable
     public string Name { get; } = "FitTrackDB_Test_" + Guid.NewGuid().ToString("N")[..12];
     public string ConnectionString => $"{Server};Initial Catalog={Name}";
 
-    public LocalDbDatabase()
+    /// <summary>
+    /// One member per turnstile case, dates relative to today. Phone numbers are
+    /// stored in different formats on purpose (the turnstile compares the last 10 digits).
+    /// </summary>
+    public const string TestMembers = """
+        USE FitTrackDB;
+        DECLARE @today DATE = CAST(GETDATE() AS DATE);
+        INSERT INTO dbo.Packages (PackageName, DurationDays, Price) VALUES
+            (N'Aylık Standart', 30, 1250.00), (N'3 Aylık Avantaj', 90, 3300.00), (N'Yıllık VIP', 365, 10800.00);
+        INSERT INTO dbo.Members (PackageID, FullName, PhoneNumber, StartDate, EndDate, IsActive) VALUES
+            (2, N'Ahmet Yılmaz',  N'0532 111 22 33',    DATEADD(DAY, -20, @today),  DATEADD(DAY, 70, @today),  1),
+            (1, N'Ayşe Demir',    N'05421112233',       DATEADD(DAY, -27, @today),  DATEADD(DAY, 3, @today),   1),
+            (1, N'Mehmet Kaya',   N'+90 555 000 11 22', DATEADD(DAY, -40, @today),  DATEADD(DAY, -10, @today), 1),
+            (3, N'Zeynep Arslan', N'0533 444 55 66',    DATEADD(DAY, -100, @today), DATEADD(DAY, 265, @today), 0),
+            (1, N'Can Öztürk',    N'0544 777 88 99',    DATEADD(DAY, 5, @today),    DATEADD(DAY, 35, @today),  1),
+            (3, N'Elif Şahin',    N'0530 999 00 11',    DATEADD(DAY, -200, @today), DATEADD(DAY, 165, @today), 1);
+        """;
+
+    public LocalDbDatabase() : this(TestMembers)
+    {
+    }
+
+    /// <param name="seed">SQL run after the schema; a file name under database/ is read from there.</param>
+    public LocalDbDatabase(string seed)
     {
         if (!IsAvailable)
             return;
-        var script = File.ReadAllText(FindSchemaScript()).Replace("FitTrackDB", Name, StringComparison.Ordinal);
+        var seedSql = seed.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) ? File.ReadAllText(FindScript(seed)) : seed;
+        var script = (File.ReadAllText(FindScript("FitTrackDB_schema.sql")) + "\nGO\n" + seedSql)
+            .Replace("FitTrackDB", Name, StringComparison.Ordinal);
         using var conn = new SqlConnection(Server + ";Initial Catalog=master");
         conn.Open();
         foreach (var batch in Regex.Split(script, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase))
@@ -79,21 +105,21 @@ public sealed class LocalDbDatabase : IDisposable
         cmd.ExecuteNonQuery();
     }
 
-    private static string FindSchemaScript()
+    private static string FindScript(string fileName)
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            var candidate = Path.Combine(dir.FullName, "database", "FitTrackDB_dev_schema.sql");
+            var candidate = Path.Combine(dir.FullName, "database", fileName);
             if (File.Exists(candidate))
                 return candidate;
         }
-        throw new FileNotFoundException("database/FitTrackDB_dev_schema.sql not found above the test output folder.");
+        throw new FileNotFoundException($"database/{fileName} not found above the test output folder.");
     }
 }
 
 /// <summary>
-/// Exercises the real ADO.NET repositories against LocalDB with the sample
-/// data from the dev schema (member IDs 1–6; same shape as the team's FitTrackDB.mdf).
+/// Exercises the real ADO.NET repositories against LocalDB with the team
+/// schema and the test members (IDs 1–6) from <see cref="LocalDbDatabase.TestMembers"/>.
 /// </summary>
 public sealed class SqlRepositoryIntegrationTests : IDisposable
 {
@@ -222,5 +248,49 @@ public sealed class SqlRepositoryIntegrationTests : IDisposable
         Assert.True(await SqlPlanRepository.CanConnectAsync(_db.ConnectionString));
         Assert.False(await SqlPlanRepository.CanConnectAsync(
             @"Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=master;Integrated Security=True;Encrypt=False;Connect Timeout=5"));
+    }
+}
+
+/// <summary>
+/// The shared sample data (database/FitTrackDB_sample_data.sql, exported from
+/// Esma's FitTrackDB.mdf) loads into the schema and works with the turnstile and plans.
+/// </summary>
+public sealed class SampleDataScriptTests : IDisposable
+{
+    private readonly LocalDbDatabase _db = new("FitTrackDB_sample_data.sql");
+
+    public void Dispose() => _db.Dispose();
+
+    [LocalDbFact]
+    public void Script_loads_every_table()
+    {
+        Assert.Equal(2, _db.Scalar("SELECT COUNT(*) FROM dbo.Users"));
+        Assert.Equal(4, _db.Scalar("SELECT COUNT(*) FROM dbo.Packages"));
+        Assert.Equal(6, _db.Scalar("SELECT COUNT(*) FROM dbo.Members"));
+        Assert.Equal(5, _db.Scalar("SELECT COUNT(*) FROM dbo.Attendance"));
+        Assert.Equal(2, _db.Scalar("SELECT COUNT(*) FROM dbo.MemberPlans"));
+    }
+
+    [LocalDbFact]
+    public async Task Turnstile_gives_the_expected_result_for_each_sample_member()
+    {
+        var service = new CheckInService(new SqlTurnstileRepository(_db.ConnectionString));
+        const string gate = "Ana Kapı - Turnike 1";
+
+        Assert.Equal(CheckInStatus.Granted, (await service.CheckInAsync("0500 111 22 33", gate)).Status); // Ahmet, last visit 3 h ago
+        var ayse = await service.CheckInAsync("2", gate);
+        Assert.Equal(CheckInStatus.Granted, ayse.Status);
+        Assert.Equal(5, ayse.DaysRemaining);
+        Assert.Equal(DenyReason.Expired, (await service.CheckInAsync("5", gate)).Reason);   // Can Öztürk
+        Assert.Equal(DenyReason.Inactive, (await service.CheckInAsync("6", gate)).Reason);  // Elif Şahin
+    }
+
+    [LocalDbFact]
+    public async Task Sample_plans_are_plain_text()
+    {
+        var plans = await new SqlPlanRepository(_db.ConnectionString).GetPlansForMemberAsync(1);
+        var plan = Assert.Single(plans);
+        Assert.Equal("Kas Kütlesi Artırma", plan.FitnessGoal);
+        Assert.Throws<PlanFormatException>(() => PlanJson.Parse(plan.PlanDetails));
     }
 }

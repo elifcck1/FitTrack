@@ -197,9 +197,11 @@ Aynı dosya üzerinde iki kişi aynı anda çalışmasın.
 
 8) TAKVİM
 ---------
-Final raporu ve sunum: 20-27 Aralık 2026. Teslimden en az 1 gün önce
-master'da herkesin ekranının birleştiği, derlenen ve çalışan bir sürüm
-olsun. Son gün birleştirme yapmak çakışma riski demek.
+Teslim: 25 Aralık 2026.
+- 23 Aralık akşamı: herkesin PR'ı açılmış olsun.
+- 24 Aralık akşamı: master'da herkesin ekranının birleştiği, derlenen ve
+  çalışan bir sürüm olsun.
+Son gün birleştirme yapmak çakışma riski demek.
 
 
 9) KOMUT ÖZETİ

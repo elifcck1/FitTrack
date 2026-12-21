@@ -1,0 +1,72 @@
+# AI & turnstile module
+
+Owner: Mert Can Asal (AI & Hardware Turnstile Dev.)
+
+This module covers two parts of FitTrack:
+
+- **Turnstile check-in terminal:** a member types a Member ID or phone number. The app checks the membership right away and writes a timestamped row to `Attendance`, or shows why entry is refused.
+- **AI regimen generator:** the app sends the member's physical metrics and goal to the Google Gemini REST API and gets back a structured weekly workout plan. The plan is saved to `MemberPlans`. If Gemini can't be used, the offline template library makes the plan instead.
+
+## Projects
+
+| Path | What it is |
+|---|---|
+| `src/FitTrack.Core` | Class library (`net8.0`). Turnstile rules, Gemini client, offline templates and the ADO.NET repositories. Contains no UI code. |
+| `src/FitTrack.App` | WinForms (`net8.0-windows`). `TurnstileForm`, `AiPlanForm` and a temporary `LauncherForm`. |
+| `tests/FitTrack.Core.Tests` | xUnit tests (193). No database, network or real API key is needed. |
+| `database/FitTrackDB_dev_schema.sql` | Development schema with the five tables from the report, plus fictional sample members. |
+
+Open `FitTrack.sln` in Visual Studio 2022 (17.8 or later; .NET 8).
+
+## Running it
+
+1. **Database.** Run `database/FitTrackDB_dev_schema.sql` against `(localdb)\MSSQLLocalDB`. In Visual Studio, use SQL Server Object Explorer, then New Query. From a terminal:
+   `sqlcmd -S "(localdb)\MSSQLLocalDB" -f 65001 -i database\FitTrackDB_dev_schema.sql`
+   The connection string is in `src/FitTrack.App/App.config` under the name `FitTrackDB`.
+2. **Gemini key (optional).** Run `setx GEMINI_API_KEY "<key>"`, then restart Visual Studio. The key is read only from this environment variable. It is never stored in the repository or in App.config. Without a key, the AI form uses the offline templates and says so on screen.
+3. Start `FitTrack.App`. Add `--demo` (Project properties, then Debug, then Command line arguments) to use in-memory sample data without LocalDB. If the database can't be reached, the app offers demo mode itself.
+
+The sample members cover every turnstile case:
+
+| ID | Phone | Result |
+|---|---|---|
+| 1 | 0532 111 22 33 | Granted |
+| 2 | 0542 111 22 33 | Granted, ends in 3 days (amber) |
+| 3 | 0555 000 11 22 | Denied: expired |
+| 4 | 0533 444 55 66 | Denied: inactive |
+| 5 | 0544 777 88 99 | Denied: not started yet |
+| 6, 7 | 0530 999 00 11 | Phone is shared, so the member must use their ID |
+
+## Turnstile rules (`CheckInService`)
+
+- **Input** (`CheckInInputParser`): 1 to 9 digits is a Member ID. A Turkish mobile number in the form `5XX…`, `05XX…`, `905XX…` or `+90 5XX…` is a phone number. Spaces, `-` and `()` are allowed. Anything else is refused before the database is queried.
+- **Entry:** the member must exist, must be the only match for the phone number, must have `IsActive = 1`, and today must fall between `StartDate` and `EndDate` (inclusive).
+- **Double scan:** a second scan within 5 minutes opens the gate but writes no duplicate `Attendance` row.
+- **Expiry warning:** a member whose membership ends within 7 days is let in on an amber screen with a warning.
+- **Errors:** a database error keeps the gate closed and shows "call staff".
+
+## AI regimen (`RegimenService`)
+
+- `GeminiRegimenGenerator` sends `POST models/{model}:generateContent` with `HttpClient`, using async/await. It asks for `responseMimeType: application/json` with a `responseSchema`, so the answer parses straight into `WorkoutPlan` with `System.Text.Json`.
+- **Privacy:** only age, gender, height, weight, goal, level, days per week, session length and limitations are sent. The member's name, phone number and ID are never sent.
+- **Key handling:** the key goes in the `x-goog-api-key` header, not in the URL. Error messages are checked so that they never contain the key.
+- **Failure handling:** a timeout (30 s, set in App.config), rate limit (429), wrong key, network error, blocked answer or malformed plan all fall back to `OfflineTemplateLibrary`. The UI shows the reason.
+- **Storage:** `MemberPlans.PlanDetails` holds the plan as JSON (`PlanJson`). `FitnessGoal` holds the goal's display name.
+- **Model:** set in App.config (`GeminiModel`, default `gemini-3.8-flash`).
+
+## Integration notes for the team
+
+- **Main navigation (Elif):** build one `AppServices` with `AppServices.Create(demoMode: false, AppServices.ConnectionString())`. Then open `new TurnstileForm(services)` or `new AiPlanForm(services)` from the dashboard. `LauncherForm` and `Program.cs` can then be removed or kept only as a test entry point.
+- **DatabaseHelper (Esma):** the SQL lives behind `ITurnstileRepository` and `IPlanRepository` in `FitTrack.Core/Data`. Once `DatabaseHelper` exists, the two `Sql*Repository` classes can call it; the forms don't change. The columns used are exactly those in report section 4.1. The code also relies on two things in the dev schema:
+  - `Attendance.CheckInTime` is `DATETIME2(0)`.
+  - The index `IX_Attendance_Member_Time` exists, for the double-scan lookup.
+- **Phone format (İlayda):** any format the registration form saves works, because the turnstile compares the last 10 digits.
+- **Colours (Zeynep):** all colours and fonts are in `src/FitTrack.App/Theme.cs`.
+
+## Tests
+
+```
+dotnet test
+```
+
+The tests call Gemini through a fake `HttpMessageHandler` with a fake key, so they never read `GEMINI_API_KEY` and never use the network.

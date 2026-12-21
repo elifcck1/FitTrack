@@ -12,7 +12,7 @@ namespace FitTrack.App;
 /// the input is cleared and focused again for the next person, and the
 /// recent check-ins grid updates through its BindingSource.
 /// </summary>
-internal sealed class TurnstileForm : Form
+public sealed class TurnstileForm : Form
 {
     private const int RecentRows = 50;
     private static readonly TimeSpan ResultVisibleFor = TimeSpan.FromSeconds(4);
@@ -27,7 +27,6 @@ internal sealed class TurnstileForm : Form
         Dock = DockStyle.Fill,
         Font = new Font("Segoe UI", 22f),
         MaxLength = CheckInInputParser.MaxRawLength,
-        PlaceholderText = "Member ID or phone number",
     };
     private readonly Button _checkIn = new() { Text = "Check in", Dock = DockStyle.Fill, MinimumSize = new Size(160, 0) };
     private readonly TableLayoutPanel _status = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 12, 0, 12) };
@@ -44,6 +43,7 @@ internal sealed class TurnstileForm : Form
 
     public TurnstileForm(AppServices services)
     {
+        Theme.SetPlaceholder(_input, "Member ID or phone number");
         _repo = services.Turnstile;
         _service = new CheckInService(services.Turnstile);
 
@@ -178,7 +178,7 @@ internal sealed class TurnstileForm : Form
     /// <summary>Blocks letters at the keyboard; the parser still validates everything (paste, scanners).</summary>
     private static void OnInputKeyPress(object? sender, KeyPressEventArgs e)
     {
-        if (char.IsControl(e.KeyChar) || char.IsAsciiDigit(e.KeyChar) || e.KeyChar is ' ' or '+' or '-' or '(' or ')')
+        if (char.IsControl(e.KeyChar) || e.KeyChar is >= '0' and <= '9' || e.KeyChar is ' ' or '+' or '-' or '(' or ')')
             return;
         e.Handled = true;
         SystemSounds.Beep.Play();

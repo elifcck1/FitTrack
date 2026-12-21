@@ -8,19 +8,35 @@ namespace FitTrack.App;
 /// <summary>
 /// Wires the module together: repositories (LocalDB or demo data), the
 /// Gemini generator (only if a key is set) and settings from App.config.
-/// The team's main form can create one instance and pass it to
-/// <see cref="TurnstileForm"/> and <see cref="AiPlanForm"/>.
+/// The team's main form creates one instance and passes it to
+/// <see cref="TurnstileForm"/> and <see cref="AiPlanForm"/>:
+/// <code>
+/// var services = AppServices.Create(demoMode: false, AppServices.ConnectionString());
+/// new TurnstileForm(services).Show();
+/// </code>
+/// Settings are read from the running program's App.config (connection string
+/// "FitTrackDB"; optional GeminiModel, GeminiTimeoutSeconds, TurnstileGates).
 /// </summary>
-internal sealed class AppServices
+public sealed class AppServices
 {
     // One HttpClient for the whole app; timeouts are handled per request.
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
-    public required ITurnstileRepository Turnstile { get; init; }
-    public required IPlanRepository Plans { get; init; }
-    public required RegimenService Regimens { get; init; }
-    public required bool DemoMode { get; init; }
-    public required IReadOnlyList<string> Gates { get; init; }
+    private AppServices(ITurnstileRepository turnstile, IPlanRepository plans, RegimenService regimens,
+        bool demoMode, IReadOnlyList<string> gates)
+    {
+        Turnstile = turnstile;
+        Plans = plans;
+        Regimens = regimens;
+        DemoMode = demoMode;
+        Gates = gates;
+    }
+
+    public ITurnstileRepository Turnstile { get; }
+    public IPlanRepository Plans { get; }
+    public RegimenService Regimens { get; }
+    public bool DemoMode { get; }
+    public IReadOnlyList<string> Gates { get; }
 
     public string AiStatus => Regimens.AiAvailable
         ? $"AI: Google Gemini ({Regimens.AiName})"
@@ -43,8 +59,8 @@ internal sealed class AppServices
         }
         else
         {
-            turnstile = new SqlTurnstileRepository(connectionString);
-            plans = new SqlPlanRepository(connectionString);
+            turnstile = new SqlTurnstileRepository(connectionString!);
+            plans = new SqlPlanRepository(connectionString!);
         }
 
         var keySource = new EnvironmentApiKeySource();
@@ -58,19 +74,13 @@ internal sealed class AppServices
             : null;
 
         var gates = (Setting("TurnstileGates") ?? "Main Gate - Turnstile 1")
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(g => g.Length <= FitTrack.Core.Turnstile.CheckInService.MaxGateLength)
+            .Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(g => g.Trim())
+            .Where(g => g.Length > 0 && g.Length <= FitTrack.Core.Turnstile.CheckInService.MaxGateLength)
             .DefaultIfEmpty("Main Gate - Turnstile 1")
             .ToList();
 
-        return new AppServices
-        {
-            Turnstile = turnstile,
-            Plans = plans,
-            Regimens = new RegimenService(ai),
-            DemoMode = demoMode,
-            Gates = gates,
-        };
+        return new AppServices(turnstile, plans, new RegimenService(ai), demoMode, gates);
     }
 
     public static string? ConnectionString() =>

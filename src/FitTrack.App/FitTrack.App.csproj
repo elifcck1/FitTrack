@@ -1,19 +1,32 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    .NET Framework 4.8 WinForms, like the team's main FitTrack project.
+    TurnstileForm, AiPlanForm and AppServices are public so FitTrack.csproj can
+    reference this project and open the forms from its menu. Running this
+    project on its own starts a small launcher (use - -demo for sample data).
+    No NuGet packages: see FitTrack.Core.csproj.
+  -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>12.0</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>FitTrack.App</RootNamespace>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <!-- Lets the app also run on machines that only have a newer .NET runtime. -->
-    <RollForward>Major</RollForward>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Configuration.ConfigurationManager" Version="8.0.1" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Net.Http" />
+    <Using Include="System.Drawing" />
+    <Using Include="System.Net.Http" />
+    <Using Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\FitTrack.Core\Polyfills.cs" Link="Polyfills.cs" />
   </ItemGroup>
 
   <ItemGroup>

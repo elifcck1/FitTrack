@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace FitTrack.App;
 
 /// <summary>
@@ -71,6 +73,24 @@ internal static class Theme
         g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(191, 219, 254);
         g.DefaultCellStyle.SelectionForeColor = Text;
     }
+
+    /// <summary>
+    /// Grey hint text shown while a single-line TextBox is empty. .NET Framework
+    /// has no TextBox.PlaceholderText, so this asks the Windows edit control
+    /// directly (EM_SETCUEBANNER; needs Application.EnableVisualStyles()).
+    /// </summary>
+    public static void SetPlaceholder(TextBox box, string text)
+    {
+        void Apply() => SendMessage(box.Handle, EmSetCueBanner, (IntPtr)1, text);
+        if (box.IsHandleCreated)
+            Apply();
+        box.HandleCreated += (_, _) => Apply();
+    }
+
+    private const int EmSetCueBanner = 0x1501;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
 
     public static DataGridViewTextBoxColumn Column(string property, string header, float weight = 100, string? format = null) => new()
     {

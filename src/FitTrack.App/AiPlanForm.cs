@@ -12,7 +12,7 @@ namespace FitTrack.App;
 /// and can be viewed again or deleted.
 /// </summary>
 /// <remarks>Only the anonymous metrics are sent to Gemini – never the member's name or phone.</remarks>
-internal sealed class AiPlanForm : Form
+public sealed class AiPlanForm : Form
 {
     private readonly IPlanRepository _plans;
     private readonly RegimenService _regimens;
@@ -35,7 +35,6 @@ internal sealed class AiPlanForm : Form
         Height = 64,
         Dock = DockStyle.Fill,
         MaxLength = RegimenRequest.MaxLimitationsLength,
-        PlaceholderText = "e.g. lower back pain, no running",
         ScrollBars = ScrollBars.Vertical,
     };
     private readonly Label _bmi = new() { AutoSize = true };
@@ -188,6 +187,8 @@ internal sealed class AiPlanForm : Form
         Row("Days / week", _days);
         Row("Session (min)", _minutes);
         Row("Limitations", _limitations);
+        // Multiline boxes cannot show a placeholder on .NET Framework, so the hint goes below.
+        Row("", new Label { Text = "e.g. lower back pain, no running", ForeColor = Theme.MutedText, AutoSize = true });
 
         var buttons = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 2, Margin = new Padding(0) };
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65));
@@ -320,8 +321,8 @@ internal sealed class AiPlanForm : Form
 
     private void FillCombos()
     {
-        _goal.Items.AddRange(Enum.GetValues<FitnessGoal>().Select(g => (object)new Option<FitnessGoal>(g, RegimenRequest.GoalDisplayName(g))).ToArray());
-        _level.Items.AddRange(Enum.GetValues<ExperienceLevel>().Select(l => (object)new Option<ExperienceLevel>(l, l.ToString())).ToArray());
+        _goal.Items.AddRange(Enum.GetValues(typeof(FitnessGoal)).Cast<FitnessGoal>().Select(g => (object)new Option<FitnessGoal>(g, RegimenRequest.GoalDisplayName(g))).ToArray());
+        _level.Items.AddRange(Enum.GetValues(typeof(ExperienceLevel)).Cast<ExperienceLevel>().Select(l => (object)new Option<ExperienceLevel>(l, l.ToString())).ToArray());
         _gender.Items.AddRange(new object[]
         {
             new Option<Gender>(Gender.Female, "Female"),
@@ -446,7 +447,10 @@ internal sealed class AiPlanForm : Form
 
         _dayIndex.Clear();
         foreach (var d in plan.WeeklySchedule)
-            _dayIndex.TryAdd(d.Day, _dayIndex.Count);
+        {
+            if (!_dayIndex.ContainsKey(d.Day))
+                _dayIndex.Add(d.Day, _dayIndex.Count);
+        }
 
         _planRows.RaiseListChangedEvents = false;
         _planRows.Clear();
@@ -611,8 +615,8 @@ internal sealed class AiPlanForm : Form
             {
                 // Plain-text plan (e.g. sample data or entered by hand).
                 source = "Text";
-                var text = p.PlanDetails.ReplaceLineEndings(" ").Trim();
-                title = text.Length <= 80 ? text : text[..77] + "...";
+                var text = string.Join(" ", p.PlanDetails.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None)).Trim();
+                title = text.Length <= 80 ? text : text.Substring(0, 77) + "...";
             }
             return new SavedPlanRow(p.PlanId, p.GeneratedDate, p.FitnessGoal, source, title, p.PlanDetails);
         }

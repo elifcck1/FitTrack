@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 using FitTrack.Models;
@@ -85,7 +85,7 @@ namespace FitTrack
             Cursor = Cursors.WaitCursor;
             try
             {
-                User user = AuthService.Login(username, password);
+                SessionUser user = AuthService.Login(username, password);
                 if (user == null)
                 {
                     lblError.Text = "Invalid username or password.";

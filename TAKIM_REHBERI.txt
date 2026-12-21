@@ -14,7 +14,8 @@ Depo: https://github.com/elifcck1/FitTrack (gizli, sadece takım)
 
   mert/ai-turnstile   Mert'in modülü (turnike giriş ekranı + Gemini AI program
                       üretici), Esma'nın veritabanı katmanı ve veritabanı
-                      betikleri. Henüz master'a birleştirilmedi (bkz. madde 3).
+                      betikleri. Hepsi .NET Framework 4.8. Henüz master'a
+                      birleştirilmedi (PR ile birleşecek).
 
 Esma'nın kodu (DatabaseHelper.cs, DashboardAnalytics.cs, Models/Entities.cs)
 mert/ai-turnstile dalında src/FitTrack.Data klasöründe, HİÇ DEĞİŞTİRİLMEDEN
@@ -65,9 +66,25 @@ Elif master'ı .NET Framework 4.8 ile açtı. Herkes kendi formunu bu projeye
   dosya kapsamlı namespace (namespace X;), hedef türlü new(), ??= .
   Hata alırsanız daha eski yazımla yazın.
 - Esma'nın kodu 4.8 ile sorunsuz derleniyor (C# 7.3 ile denendi, 0 hata).
-- Mert'in modülü şu an .NET 8 ile yazılı. Master'a birleştirilmeden önce
-  Mert onu 4.8'e uyarlayacak. O zamana kadar mert/ai-turnstile dalını
-  kendi bilgisayarınızda açmanız gerekmiyor.
+- Mert'in modülü de .NET Framework 4.8'e uyarlandı ve Elif'in projesinden
+  açılarak denendi. mert/ai-turnstile dalında FitTrack.slnx'e şu projeler
+  eklendi (src/ ve tests/ klasörleri):
+    FitTrack.Core   turnike kuralları, Gemini istemcisi (arayüz yok)
+    FitTrack.App    TurnstileForm, AiPlanForm (+ tek başına çalışan başlatıcı)
+    FitTrack.Data   Esma'nın kodu
+    FitTrack.Core.Tests  otomatik testler (Test > Run All Tests)
+  Bu projelerde C# 12 açık, sizin projenizde değil. Oradaki yazımı kendi
+  formlarınıza kopyalamayın.
+- Bu projeler hiçbir NuGet paketi kullanmıyor. Siz de mümkünse paket
+  eklemeyin. Gerekirse önce grupta konuşun (eski tip projede paket DLL'leri
+  bazen çalışma anında bulunamıyor).
+- Mert'in ekranlarını ana menüye bağlamak (Elif): FitTrack'e Project
+  Reference olarak FitTrack.App ve FitTrack.Core eklenir, App.config'e
+  "FitTrackDB" bağlantı cümlesi yazılır, menüden şu çağrılır:
+    var services = AppServices.Create(false, AppServices.ConnectionString());
+    new TurnstileForm(services).Show(this);
+    new AiPlanForm(services).Show(this);
+  Ayrıntı: docs/AI_TURNSTILE_MODULE.md
 - FitTrack.slnx dosyasını açmak için Visual Studio'nun güncel bir sürümü
   gerekir (VS 2026 veya güncellenmiş VS 2022). Açılmıyorsa Visual Studio
   Installer'dan güncelleyin.

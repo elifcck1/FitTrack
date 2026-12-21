@@ -1,3 +1,11 @@
 <Solution>
   <Project Path="FitTrack.csproj" Id="340b94aa-4011-432e-b85b-cec75577baa9" />
+  <Folder Name="/src/">
+    <Project Path="src/FitTrack.App/FitTrack.App.csproj" />
+    <Project Path="src/FitTrack.Core/FitTrack.Core.csproj" />
+    <Project Path="src/FitTrack.Data/FitTrack.Data.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FitTrack.Core.Tests/FitTrack.Core.Tests.csproj" />
+  </Folder>
 </Solution>

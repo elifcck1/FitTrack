@@ -19,6 +19,9 @@ public sealed class GeminiOptions
     public string BaseUrl { get; set; } = "https://generativelanguage.googleapis.com/v1beta/";
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
     public double Temperature { get; set; } = 0.7;
+
+    /// <summary>Wait before the single retry after a 5xx answer.</summary>
+    public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(2);
 }
 
 public enum GeminiErrorKind
@@ -86,19 +89,7 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
 
         try
         {
-            var url = new Uri(new Uri(_options.BaseUrl), $"models/{Uri.EscapeDataString(_options.Model)}:generateContent");
-            using var message = new HttpRequestMessage(HttpMethod.Post, url)
-            {
-                Content = JsonContent.Create(BuildBody(request)),
-            };
-            // TryAddWithoutValidation: Headers.Add would put the value (the key) into a FormatException message.
-            message.Headers.TryAddWithoutValidation("x-goog-api-key", key);
-
-            using var response = await _http.SendAsync(message, timeoutCts.Token).ConfigureAwait(false);
-            var body = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
-
-            if (!response.IsSuccessStatusCode)
-                throw MapHttpError(response.StatusCode, body, key);
+            var body = await SendAsync(request, key, timeoutCts.Token).ConfigureAwait(false);
 
             var text = ExtractText(body);
             WorkoutPlan plan;
@@ -124,6 +115,37 @@ public sealed class GeminiRegimenGenerator : IRegimenGenerator
         {
             throw new GeminiException(GeminiErrorKind.Network,
                 "Could not reach the Gemini API. Check the internet connection.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Sends the request and returns the response body. A 5xx answer (e.g. 503
+    /// "model is experiencing high demand") is usually temporary, so it is retried
+    /// once after <see cref="GeminiOptions.RetryDelay"/>, inside the same timeout.
+    /// </summary>
+    private async Task<string> SendAsync(RegimenRequest request, string key, CancellationToken ct)
+    {
+        var url = new Uri(new Uri(_options.BaseUrl), $"models/{Uri.EscapeDataString(_options.Model)}:generateContent");
+        for (var attempt = 1; ; attempt++)
+        {
+            using var message = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = JsonContent.Create(BuildBody(request)),
+            };
+            // TryAddWithoutValidation: Headers.Add would put the value (the key) into a FormatException message.
+            message.Headers.TryAddWithoutValidation("x-goog-api-key", key);
+
+            using var response = await _http.SendAsync(message, ct).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
+                return body;
+
+            if ((int)response.StatusCode >= 500 && attempt < 2)
+            {
+                await Task.Delay(_options.RetryDelay, ct).ConfigureAwait(false);
+                continue;
+            }
+            throw MapHttpError(response.StatusCode, body, key);
         }
     }
 

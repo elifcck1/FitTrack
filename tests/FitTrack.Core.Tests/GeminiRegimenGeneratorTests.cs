@@ -8,7 +8,7 @@ public class GeminiRegimenGeneratorTests
 {
     private static GeminiRegimenGenerator Create(FakeHandler handler, IApiKeySource? keys = null, TimeSpan? timeout = null) =>
         new(new HttpClient(handler), keys ?? new FakeKeySource(),
-            new GeminiOptions { Model = "test-model", Timeout = timeout ?? TimeSpan.FromSeconds(5) });
+            new GeminiOptions { Model = "test-model", Timeout = timeout ?? TimeSpan.FromSeconds(5), RetryDelay = TimeSpan.FromMilliseconds(10) });
 
     [Fact]
     public async Task Sends_key_in_header_not_in_url()
@@ -117,6 +117,37 @@ public class GeminiRegimenGeneratorTests
         var shortened = GeminiRegimenGenerator.ShortenForScreen(new string('a', 500));
         Assert.Equal(200, shortened.Length);
         Assert.EndsWith("...", shortened);
+    }
+
+    [Fact]
+    public async Task Temporary_server_error_is_retried_once_then_succeeds()
+    {
+        var calls = 0;
+        var handler = new FakeHandler((_, _) => Task.FromResult(++calls == 1
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("""{"error":{"message":"This model is currently experiencing high demand."}}""") }
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Samples.GeminiResponse(Samples.PlanJson)) }));
+
+        var plan = await Create(handler).GenerateAsync(Samples.Request());
+
+        Assert.Equal(2, handler.Calls);
+        Assert.Equal("gemini", plan.Source);
+    }
+
+    [Fact]
+    public async Task Server_error_twice_gives_up_after_one_retry()
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.ServiceUnavailable, """{"error":{"message":"high demand"}}""");
+        var ex = await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
+        Assert.Equal(GeminiErrorKind.ServerError, ex.Kind);
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Rate_limit_is_not_retried()
+    {
+        var handler = FakeHandler.Returning(HttpStatusCode.TooManyRequests, "{}");
+        await Assert.ThrowsAsync<GeminiException>(() => Create(handler).GenerateAsync(Samples.Request()));
+        Assert.Equal(1, handler.Calls);
     }
 
     [Fact]

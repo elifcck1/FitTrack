@@ -1,0 +1,220 @@
+FitTrack (BMI3144 Görsel Programlama) - TAKIM REHBERİ
+=====================================================
+Hazırlayan: Mert Can Asal - 21.12.2026 (Elif'in README'sine göre güncellendi)
+Herkesin bir kez okuması yeterli. Değişen bir şey olursa bu dosyayı güncelleyin.
+
+
+1) DEPONUN ŞU ANKİ DURUMU
+-------------------------
+Depo: https://github.com/elifcck1/FitTrack (gizli, sadece takım)
+
+  master              Elif'in projesi: FitTrack.slnx + FitTrack.csproj
+                      (.NET Framework 4.8, Windows Forms). Giriş ekranı,
+                      AuthService ve Session hazır (Elif'in PR #1'i).
+                      Ana dal budur. Son çalışan sürüm burada olacak.
+                      Genel bilgi ve modül durumları: README.md (Elif).
+
+  mert/ai-turnstile   Mert'in modülü (turnike giriş ekranı + Gemini AI program
+                      üretici), Esma'nın veritabanı katmanı ve veritabanı
+                      betikleri. Hepsi .NET Framework 4.8. Henüz master'a
+                      birleştirilmedi (PR ile birleşecek).
+
+Esma'nın kodu (DatabaseHelper.cs, DashboardAnalytics.cs, Models/Entities.cs)
+mert/ai-turnstile dalında src/FitTrack.Data klasöründe, HİÇ DEĞİŞTİRİLMEDEN
+duruyor. Commit mesajında kodun Esma'ya ait olduğu yazıyor.
+
+
+2) ALINAN KARARLAR
+------------------
+- ARAYÜZ DİLİ İNGİLİZCE. Ekranda görünen her metin İngilizce olmalı: buton,
+  etiket, form başlığı, MessageBox, hata mesajı, DataGridView sütun başlığı.
+  Kod içi yorumlar Türkçe olabilir.
+
+- Veritabanı şeması Esma'nın şemasıdır (tablolar: Users, Packages, Members,
+  Attendance, MemberPlans). Değişiklik gerekiyorsa önce Esma'ya sorun.
+
+- Veritabanı depoya .mdf dosyası olarak değil, SQL betiği olarak girer
+  (.mdf ve .ldf dosyaları .gitignore'da, push edilemez):
+    database/FitTrackDB_schema.sql       boş tabloları oluşturur
+    database/FitTrackDB_sample_data.sql  Esma'nın örnek verisi (tarihler
+                                         betiğin çalıştığı güne göre ayarlanır)
+
+- Bağlantı cümlesinin adı her yerde "FitTrackDB" (App.config,
+  connectionStrings). Önerilen değer:
+    Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=FitTrackDB;Integrated Security=True
+  Sebebi: Esma'nın AttachDbFilename=|DataDirectory|\FitTrackDB.mdf yöntemi
+  .mdf dosyasını ister, ama .mdf git'e girmediği için diğerlerinde çalışmaz.
+  Son karar Esma ve Elif'te.
+
+- Veritabanına her erişim Esma'nın DatabaseHelper'ı üzerinden ve
+  PARAMETRELİ sorguyla yapılır (@MemberID gibi). SQL'i asla string
+  birleştirerek kurmayın (SQL injection).
+
+- Örnek verilerde paket ve turnike adları Türkçe ("Aylık Standart",
+  "Ana Kapı - Turnike 1") ve bunlar ekranda görünüyor. DatabaseHelper'daki bir
+  hata mesajı da Türkçe. Arayüz İngilizce olacağı için bunları Esma'nın
+  İngilizceye çevirmesi gerekebilir; karar Esma'nın.
+
+
+3) .NET SÜRÜMÜ - DİKKAT
+-----------------------
+Elif master'ı .NET Framework 4.8 ile açtı. Herkes kendi formunu bu projeye
+(FitTrack.csproj) ekleyecek.
+
+- Visual Studio'da yeni form: Solution Explorer > FitTrack'e sağ tık >
+  Add > Form (Windows Forms). ".NET Framework" olmayan şablonları seçmeyin.
+- .NET Framework 4.8'in varsayılan C# sürümü 7.3'tür. Şunlar DERLENMEZ:
+  record, init, "required", switch ifadesi (x switch { ... }), "is not null",
+  dosya kapsamlı namespace (namespace X;), hedef türlü new(), ??= .
+  Hata alırsanız daha eski yazımla yazın.
+- Esma'nın kodu 4.8 ile sorunsuz derleniyor (C# 7.3 ile denendi, 0 hata).
+- Mert'in modülü de .NET Framework 4.8'e uyarlandı ve Elif'in projesinden
+  açılarak denendi. mert/ai-turnstile dalında FitTrack.slnx'e şu projeler
+  eklendi (src/ ve tests/ klasörleri):
+    FitTrack.Core   turnike kuralları, Gemini istemcisi (arayüz yok)
+    FitTrack.App    TurnstileForm, AiPlanForm (+ tek başına çalışan başlatıcı)
+    FitTrack.Data   Esma'nın kodu
+    FitTrack.Core.Tests  otomatik testler (Test > Run All Tests)
+  Bu projelerde C# 12 açık, sizin projenizde değil. Oradaki yazımı kendi
+  formlarınıza kopyalamayın.
+- Bu projeler hiçbir NuGet paketi kullanmıyor. Siz de mümkünse paket
+  eklemeyin. Gerekirse önce grupta konuşun (eski tip projede paket DLL'leri
+  bazen çalışma anında bulunamıyor).
+- Mert'in ekranlarını ana menüye bağlamak (Elif): FitTrack'e Project
+  Reference olarak FitTrack.App ve FitTrack.Core eklenir, App.config'e
+  "FitTrackDB" bağlantı cümlesi yazılır, menüden şu çağrılır:
+    var services = AppServices.Create(false, AppServices.ConnectionString());
+    new TurnstileForm(services).Show(this);
+    new AiPlanForm(services).Show(this);
+  Ayrıntı: docs/AI_TURNSTILE_MODULE.md
+- FitTrack.slnx dosyasını açmak için Visual Studio'nun güncel bir sürümü
+  gerekir (VS 2026 veya güncellenmiş VS 2022). Açılmıyorsa Visual Studio
+  Installer'dan güncelleyin.
+
+
+4) BİLGİSAYAR KURULUMU (bir kez)
+--------------------------------
+1. Visual Studio + ".NET masaüstü geliştirme" iş yükü. LocalDB için
+   Installer'da "Veri depolama ve işleme" iş yükünü de seçin (ya da SQL
+   Server Express LocalDB'yi ayrıca kurun).
+2. Depoyu klonlayın:
+     git clone https://github.com/elifcck1/FitTrack.git
+3. Veritabanı: Visual Studio > View > SQL Server Object Explorer >
+   (localdb)\MSSQLLocalDB > sağ tık > New Query. Önce FitTrackDB_schema.sql,
+   sonra FitTrackDB_sample_data.sql dosyasının içeriğini yapıştırıp çalıştırın.
+   Her şeyi sıfırlamak için FitTrackDB veritabanını silip iki betiği yeniden
+   çalıştırmanız yeterli.
+4. FitTrack.slnx'i açın, F5 ile çalıştırın.
+
+Giriş bilgileri (README'ye göre, sadece demo için):
+  admin / Admin123   (Admin)
+  staff / Staff123   (Staff)
+  Şifreler SHA-256 özeti olarak (büyük harf HEX) saklanıyor.
+  DİKKAT: Şu anki örnek veri betiğinde (FitTrackDB_sample_data.sql) kullanıcılar
+  farklı: admin şifresi "admin123", ikinci kullanıcı "resepsiyon1". Esma ile
+  konuşulup betik README'ye uydurulana kadar veritabanından admin/Admin123 ile
+  giriş yapılamaz.
+  Yetki kontrolü için (README): if (!Session.IsAdmin) button.Enabled = false;
+Gerçek kişilere ait veri (isim, telefon) KULLANMAYIN, sadece uydurma veri.
+
+
+5) GEMINI API ANAHTARI (sadece AI ekranı için)
+----------------------------------------------
+- Anahtar koda, App.config'e, commit'e, ekran görüntüsüne, WhatsApp'a ASLA
+  girmez. Sadece ortam değişkeninde durur:
+    setx FITTRACK_GEMINI_API_KEY "anahtarınız"
+  Sonra Visual Studio'yu kapatıp açın.
+- Anahtar yoksa da program çalışır: AI ekranı hazır şablonlardan program
+  üretir ve bunu ekranda söyler. Sunum için bu da yeterli.
+- Anahtar almak isteyen https://aistudio.google.com/apikey adresinden
+  faturalandırması (billing) KAPALI bir projede alsın. Böylece para kesilmez.
+- Anahtar yanlışlıkla bir yere yapıştırıldıysa, aynı sayfadan hemen silin ve
+  yenisini alın. Git geçmişinden silmek yetmez.
+
+
+6) GITHUB'A PUSH ETMEDEN ÖNCE - KURALLAR
+----------------------------------------
+1. MASTER'A DOĞRUDAN PUSH YOK. Herkes kendi dalında çalışır (README kuralı):
+     feature/<modül>   örnek: feature/member-crud, feature/attendance-log
+   Bitince GitHub'da Pull Request (PR) açın, Elif birleştirir.
+   (Mert'in dalı bu kural yazılmadan önce mert/ai-turnstile adıyla açıldı,
+   o da PR ile birleşecek.)
+2. Çalışmaya başlamadan önce master'daki yenilikleri alın:
+     git checkout master
+     git pull
+     git checkout feature/member-crud
+     git merge master
+3. Commit'ten önce MUTLAKA bakın:
+     git status          hangi dosyalar değişmiş?
+     git diff --staged   tam olarak ne gönderiyorum?
+   Sadece kendi işinizle ilgili dosyaları ekleyin. "git add ." yapmadan önce
+   listeye bakın.
+4. Bunlar ASLA commit'e girmez:
+     bin/  obj/  .vs/  *.user  *.mdf  *.ldf  API anahtarı  .env
+     .zip/.rar, video, büyük dosyalar
+     App.config içinde kendi bilgisayarınıza özel yol (C:\Users\...)
+   .gitignore bunların çoğunu zaten engeller. Yine de "git status"ta
+   görürseniz eklemeyin.
+5. Küçük ve sık commit atın, mesaj ne yaptığını anlatsın:
+     İyi:  "Add member search by phone to MemberListForm"
+     Kötü: "update", "son hali", "düzeltme"
+6. ÇAKIŞMA (conflict) en çok şu dosyalarda olur:
+     FitTrack.csproj   eski tip proje dosyası her yeni formu tek tek listeler.
+                       Yeni form ekleyen herkes bu dosyayı değiştirir.
+                       Çakışmada İKİ TARAFIN satırlarını da tutun.
+     *.Designer.cs     başkasının formunu Designer'da açıp kaydetmeyin, sadece
+                       bakmak bile dosyayı değiştirebilir.
+     FitTrack.slnx, Program.cs, App.config  değiştirmeden önce grupta haber
+                       verin (bunlar Elif'in).
+   Çözemediğiniz bir çakışmada durun ve grupta sorun. Rastgele "Accept
+   Current/Incoming" seçmeyin.
+7. "git push --force" KULLANMAYIN, başkasının dalını silmeyin.
+8. Başkasının dosyasını yeniden adlandırmayın, taşımayın, toptan
+   biçimlendirmeyin (Ctrl+K,D ile tüm dosyayı düzenlemek de buna dahil).
+9. Herkes KENDİ kodunu KENDİ GitHub hesabıyla push etsin. Katkılar GitHub'da
+   (Insights > Contributors) kişi bazında görünür. Değerlendirmede bakılabilir.
+   (Esma'nın ilk kodunu Mert, atıf yazarak push etti. Esma bundan sonraki
+   değişiklikleri kendisi push edebilir.)
+10. PR açmadan önce: proje derleniyor mu (Build > Rebuild Solution, 0 hata)?
+    Programı açıp kendi ekranınızı denediniz mi?
+11. CRLF/LF uyarıları ("LF will be replaced by CRLF") normaldir, görmezden
+    gelin.
+
+
+7) KİM NEREDE ÇALIŞIYOR
+-----------------------
+  Elif     Giriş (LoginForm), ana menü / gezinme, çözüm yapısı, PR birleştirme
+  Zeynep   Arayüz düzeni, renk paleti (tüm formlar aynı renkleri kullansın)
+  Esma     Veritabanı şeması, DatabaseHelper, Dashboard KPI sorguları
+  İlayda   Üye ve paket ekleme/düzenleme/silme (CRUD) formları
+  Shehap   DataGridView bağlama, üye listesi, giriş kayıtları, arama
+  Mert     Turnike giriş ekranı, Gemini AI antrenman programı ekranı
+
+Önerilen klasörler (Elif'in projesinde): Forms/ (her formun kendi dosyası),
+Data/ (Esma), Models/ (Esma). Herkes kendi formunu ayrı dosyada tutsun.
+Aynı dosya üzerinde iki kişi aynı anda çalışmasın.
+
+
+8) TAKVİM
+---------
+Final raporu ve sunum: 20-27 Aralık 2026. Teslimden en az 1 gün önce
+master'da herkesin ekranının birleştiği, derlenen ve çalışan bir sürüm
+olsun. Son gün birleştirme yapmak çakışma riski demek.
+
+
+9) KOMUT ÖZETİ
+--------------
+  git clone https://github.com/elifcck1/FitTrack.git   depoyu indir
+  git checkout -b feature/modul   yeni dal aç (master'dayken)
+  git status                      ne değişti?
+  git add Forms/BenimFormum.cs    dosya ekle (tek tek)
+  git diff --staged               eklenenleri kontrol et
+  git commit -m "Ne yaptım"       kaydet
+  git push -u origin feature/modul   ilk push
+  git push                        sonraki push'lar
+  git checkout master            master'a geç
+  git pull                        master'ı güncelle
+  git merge master                (kendi dalındayken) master'ı dalına al
+
+Visual Studio'da aynı işler: View > Git Changes penceresi. Sağ alttaki dal
+adının KENDİ dalınız olduğundan emin olun.

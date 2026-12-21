@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Database & Analytics layer (Esma Arıcı): DatabaseHelper, DashboardAnalytics, entity models.
+    The source files are kept exactly as Esma wrote them; this project file only makes them build.
+    The connection string "FitTrackDB" is read from the App.config of the running application.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <!-- C# 7.3 is the default for .NET Framework 4.8 (same as FitTrack.csproj). -->
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>FitTrack.Data</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <!-- Both come with .NET Framework 4.8; no NuGet packages needed. -->
+  <ItemGroup>
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Data" />
+  </ItemGroup>
+
+</Project>

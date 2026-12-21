@@ -31,8 +31,8 @@ public sealed class TurnstileForm : Form
     private readonly Button _checkIn = new() { Text = "Check in", Dock = DockStyle.Fill, MinimumSize = new Size(160, 0) };
     private readonly TableLayoutPanel _status = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 12, 0, 12) };
     private readonly Label _statusTitle = StatusLabel(new Font("Segoe UI", 34f, FontStyle.Bold));
-    private readonly Label _statusMember = StatusLabel(new Font("Segoe UI Semibold", 20f));
-    private readonly Label _statusDetail = StatusLabel(new Font("Segoe UI", 13f));
+    private readonly Label _statusMember = StatusLabel(new Font("Segoe UI", 20f, FontStyle.Bold));
+    private readonly Label _statusDetail = StatusLabel(new Font("Segoe UI", 14f, FontStyle.Bold));
     private readonly DataGridView _grid = new() { Dock = DockStyle.Fill };
     private readonly BindingList<AttendanceRecord> _recent = new();
     private readonly BindingSource _binding = new();

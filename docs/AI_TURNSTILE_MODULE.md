@@ -62,29 +62,11 @@ Demo mode (`--demo`) uses its own in-memory members instead, including a "not st
 
 ## Integration notes for the team
 
-- **Main navigation (Elif):** three steps, all in `FitTrack.csproj` (tested on 2026-12-21 with a copy of `FitTrack.csproj` and Visual Studio's MSBuild):
-  1. Solution Explorer > FitTrack > Add > Project Reference > tick `FitTrack.App` and `FitTrack.Core`.
-  2. Add the connection string to FitTrack's `App.config`, inside `<configuration>`:
-     ```xml
-     <connectionStrings>
-       <add name="FitTrackDB" connectionString="Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=FitTrackDB;Integrated Security=True" providerName="System.Data.SqlClient" />
-     </connectionStrings>
-     ```
-     Optional `appSettings` keys: `GeminiModel`, `GeminiTimeoutSeconds`, `TurnstileGates` (see `src/FitTrack.App/App.config`).
-  3. Open the forms from the dashboard (C# 7.3 is fine):
-     ```csharp
-     using FitTrack.App;
-
-     // once, e.g. after login:
-     var services = AppServices.Create(false, AppServices.ConnectionString());
-     // menu buttons:
-     new TurnstileForm(services).Show(this);
-     new AiPlanForm(services).Show(this);
-     ```
+- **Main navigation:** done in `MainForm` (branch `feature/turnstile-ai-menu`, on top of Zeynep's PR #5). The Turnstile and AI Workout Plan buttons in the sidebar and in Quick Actions call `OpenModuleWindow`, which creates one shared `AppServices` and opens `TurnstileForm` / `AiPlanForm` owned by `MainForm` (they close on log out; a second click brings the open window to the front). `FitTrack.csproj` references `FitTrack.App` and `FitTrack.Core`, and FitTrack's `App.config` holds the `FitTrackDB` connection string plus the optional `GeminiModel`, `GeminiTimeoutSeconds` and `TurnstileGates` keys.
   `LauncherForm` and `FitTrack.App/Program.cs` are only for running the module on its own.
 - **Database (Esma):** checked on 2026-12-21 against a copy of Esma's `FitTrackDB.mdf` and her sample data. All table and column names match, and turnstile and AI screens work on her data. The app also connects with her exact connection string (`AttachDbFilename=|DataDirectory|\FitTrackDB.mdf`). Gate names are limited to 30 characters because `Attendance.TurnstileGate` is `NVARCHAR(30)`. The SQL lives behind `ITurnstileRepository` and `IPlanRepository` in `FitTrack.Core/Data`, so the two `Sql*Repository` classes can be switched to her `DatabaseHelper` without changing the forms. Both her helper and this module use `System.Data.SqlClient` from .NET Framework.
 - **Phone format (İlayda):** any format the registration form saves works, because the turnstile compares the last 10 digits.
-- **Colours (Zeynep):** all colours and fonts are in `src/FitTrack.App/Theme.cs`.
+- **Colours (Zeynep):** `src/FitTrack.App/Theme.cs` copies the team palette from `Helpers/UiTheme.cs` (see `docs/UI_GUIDELINES.md`). The module cannot reference the root project, so if the palette changes, change both files.
 
 ## Tests
 

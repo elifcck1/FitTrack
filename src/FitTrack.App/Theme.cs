@@ -3,28 +3,37 @@ using System.Runtime.InteropServices;
 namespace FitTrack.App;
 
 /// <summary>
-/// Colors and fonts for the AI and turnstile screens. Kept in one place so
-/// they can be switched to the team's master palette in a single edit.
+/// Colors and fonts for the AI and turnstile screens, matched to the team
+/// palette in Helpers/UiTheme.cs (see docs/UI_GUIDELINES.md, Zeynep). The
+/// module cannot reference the root project, so the values are copied here;
+/// change both files together.
 /// </summary>
 internal static class Theme
 {
-    public static readonly Color Background = Color.FromArgb(243, 245, 248);
-    public static readonly Color Surface = Color.White;
-    public static readonly Color Text = Color.FromArgb(17, 24, 39);
-    public static readonly Color MutedText = Color.FromArgb(100, 108, 120);
-    public static readonly Color Primary = Color.FromArgb(37, 99, 235);
+    public static readonly Color Background = Color.FromArgb(248, 250, 252);   // #F8FAFC
+    public static readonly Color Surface = Color.White;                         // #FFFFFF
+    public static readonly Color Border = Color.FromArgb(226, 232, 240);       // #E2E8F0
+    public static readonly Color Text = Color.FromArgb(15, 23, 42);            // #0F172A
+    public static readonly Color MutedText = Color.FromArgb(100, 116, 139);    // #64748B
+    public static readonly Color Primary = Color.FromArgb(13, 148, 136);       // #0D9488 teal
+    public static readonly Color PrimaryHover = Color.FromArgb(15, 118, 110);  // #0F766E
     public static readonly Color OnPrimary = Color.White;
 
-    public static readonly Color Idle = Color.FromArgb(55, 65, 81);
-    public static readonly Color Granted = Color.FromArgb(21, 128, 61);
-    public static readonly Color Warning = Color.FromArgb(180, 83, 9);
-    public static readonly Color Denied = Color.FromArgb(185, 28, 28);
-    public static readonly Color AlternateDay = Color.FromArgb(239, 246, 255);
+    // Turnstile result panel (large white text on these) and status text.
+    public static readonly Color Idle = Color.FromArgb(30, 41, 59);            // #1E293B sidebar
+    public static readonly Color Granted = Color.FromArgb(22, 163, 74);        // #16A34A success
+    public static readonly Color Warning = Color.FromArgb(217, 119, 6);        // #D97706
+    public static readonly Color Denied = Color.FromArgb(220, 38, 38);         // #DC2626 danger
 
+    public static readonly Color GridHeader = Color.FromArgb(241, 245, 249);   // #F1F5F9
+    public static readonly Color GridSelection = Color.FromArgb(204, 251, 241);// #CCFBF1
+    public static readonly Color AlternateDay = Color.FromArgb(240, 253, 250); // #F0FDFA light teal
+
+    // Segoe UI Regular and Bold only, as in the team guidelines.
     public static readonly Font Base = new("Segoe UI", 10f);
     public static readonly Font Bold = new("Segoe UI", 10f, FontStyle.Bold);
-    public static readonly Font Heading = new("Segoe UI Semibold", 16f);
-    public static readonly Font SubHeading = new("Segoe UI Semibold", 12f);
+    public static readonly Font Heading = new("Segoe UI", 16f, FontStyle.Bold);
+    public static readonly Font SubHeading = new("Segoe UI", 12f, FontStyle.Bold);
 
     public static void ApplyForm(Form form)
     {
@@ -41,6 +50,8 @@ internal static class Theme
         b.ForeColor = OnPrimary;
         b.FlatStyle = FlatStyle.Flat;
         b.FlatAppearance.BorderSize = 0;
+        b.FlatAppearance.MouseOverBackColor = PrimaryHover;
+        b.FlatAppearance.MouseDownBackColor = PrimaryHover;
         b.Font = Bold;
         b.Cursor = Cursors.Hand;
     }
@@ -49,7 +60,8 @@ internal static class Theme
     {
         b.BackColor = Surface;
         b.FlatStyle = FlatStyle.Flat;
-        b.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
+        b.FlatAppearance.BorderColor = Border;
+        b.FlatAppearance.MouseOverBackColor = GridHeader;
         b.Cursor = Cursors.Hand;
     }
 
@@ -66,11 +78,14 @@ internal static class Theme
         g.BackgroundColor = Surface;
         g.BorderStyle = BorderStyle.None;
         g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        g.GridColor = Border;
         g.EnableHeadersVisualStyles = false;
-        g.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(226, 232, 240);
+        g.ColumnHeadersDefaultCellStyle.BackColor = GridHeader;
+        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = GridHeader;
+        g.ColumnHeadersDefaultCellStyle.ForeColor = Text;
         g.ColumnHeadersDefaultCellStyle.Font = Bold;
         g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-        g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(191, 219, 254);
+        g.DefaultCellStyle.SelectionBackColor = GridSelection;
         g.DefaultCellStyle.SelectionForeColor = Text;
     }
 

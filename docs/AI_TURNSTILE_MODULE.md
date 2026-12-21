@@ -58,7 +58,7 @@ Demo mode (`--demo`) uses its own in-memory members instead, including a "not st
 - **Key handling:** the key goes in the `x-goog-api-key` header, not in the URL. Error messages are checked so that they never contain the key.
 - **Failure handling:** a server error (5xx, e.g. 503 "high demand") is retried once after 2 s. A timeout (30 s, set in App.config), rate limit (429), refused key or project, network error, blocked answer or malformed plan all fall back to `OfflineTemplateLibrary`. The UI shows the reason.
 - **Storage:** `MemberPlans.PlanDetails` holds the plan as JSON (`PlanJson`). `FitnessGoal` holds the goal's display name. Plans saved as plain text by other modules (as in the team's sample data) are listed with source "Text" and shown as text.
-- **Model:** set in App.config (`GeminiModel`, default `gemini-3.8-flash`). On 2026-12-21 `gemini-3.8-flash` was overloaded (503 "high demand" or no answer within 30 s), while `gemini-3.1-flash-lite` returned a valid plan in about 5 s through the .NET Framework build. If the main model keeps failing during a demo, set `GeminiModel` to `gemini-3.1-flash-lite`.
+- **Model:** set in App.config (`GeminiModel`, default `gemini-3.1-flash-lite`). Chosen on 2026-12-21: `gemini-3.8-flash` was overloaded that day (503 "high demand" or no answer within 30 s), while `gemini-3.1-flash-lite` returned a valid plan in about 5 s. It is also cheaper. For more detailed plans, set `GeminiModel` to `gemini-3.8-flash` when it is not overloaded.
 
 ## Integration notes for the team
 

@@ -15,7 +15,7 @@ public interface IRegimenGenerator
 
 public sealed class GeminiOptions
 {
-    public string Model { get; set; } = "gemini-3.8-flash";
+    public string Model { get; set; } = "gemini-3.1-flash-lite";
     public string BaseUrl { get; set; } = "https://generativelanguage.googleapis.com/v1beta/";
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
     public double Temperature { get; set; } = 0.7;

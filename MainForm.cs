@@ -921,9 +921,8 @@ namespace FitTrack
                     details = "The Package Definitions form (Admin only) will be linked here by Ilayda & Elif.";
                     break;
                 case "attendance":
-                    title = "Attendance Log";
-                    details = "The Member Directory & Attendance Log screen will be linked here by Shehap & Elif.";
-                    break;
+                    OpenAttendanceLog();
+                    return;
                 case "turnstile":
                     OpenModuleWindow("Turnstile Check-In", s => new FitTrack.App.TurnstileForm(s));
                     return;
@@ -1002,6 +1001,23 @@ namespace FitTrack
                 Session.Logout();
                 Close();
             }
+        }
+        private void OpenAttendanceLog()
+        {
+            foreach (Form open in OwnedForms)
+            {
+                if (open is AttendanceLogForm && !open.IsDisposed)
+                {
+                    if (open.WindowState == FormWindowState.Minimized)
+                        open.WindowState = FormWindowState.Normal;
+                    open.Activate();
+                    lblStatusMessage.Text = "Attendance Log window is already open.";
+                    return;
+                }
+            }
+
+            new AttendanceLogForm().Show(this);
+            lblStatusMessage.Text = "Attendance Log opened.";
         }
     }
 }

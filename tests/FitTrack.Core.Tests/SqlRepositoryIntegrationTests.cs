@@ -290,7 +290,7 @@ public sealed class SampleDataScriptTests : IDisposable
     {
         var plans = await new SqlPlanRepository(_db.ConnectionString).GetPlansForMemberAsync(1);
         var plan = Assert.Single(plans);
-        Assert.Equal("Kas Kütlesi Artırma", plan.FitnessGoal);
+        Assert.Equal("Muscle Gain", plan.FitnessGoal);
         Assert.Throws<PlanFormatException>(() => PlanJson.Parse(plan.PlanDetails));
     }
 }

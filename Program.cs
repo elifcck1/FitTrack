@@ -22,7 +22,6 @@ namespace FitTrack
                         break;
                 }
 
-                // Zeynep'in MainForm'u gelince bu satırın başındaki // işaretini kaldır:
                 Application.Run(new MainForm());
 
                 if (!Session.LogoutRequested)

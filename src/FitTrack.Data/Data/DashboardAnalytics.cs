@@ -99,7 +99,7 @@ namespace FitTrack.Data
                 SELECT 
                     p.PackageName,
                     COUNT(m.MemberID) AS ActiveMemberCount,
-                    ISNULL(SUM(p.Price), 0) AS TotalValue
+                    ISNULL(SUM(CASE WHEN m.MemberID IS NOT NULL THEN p.Price END), 0) AS TotalValue
                 FROM dbo.Packages p
                 LEFT JOIN dbo.Members m 
                     ON p.PackageID = m.PackageID 

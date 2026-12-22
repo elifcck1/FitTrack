@@ -599,11 +599,16 @@ namespace FitTrack
             UiTheme.StyleGrid(dgvExpiringMembers);
             dgvExpiringMembers.Columns.Add(CreateColumn("colMemberId", "MemberID", "ID", 46f, null, DataGridViewContentAlignment.MiddleCenter));
             dgvExpiringMembers.Columns.Add(CreateColumn("colFullName", "FullName", "Full Name", 97f, null, DataGridViewContentAlignment.MiddleLeft));
-            dgvExpiringMembers.Columns.Add(CreateColumn("colPhone", "PhoneNumber", "Phone", 91f, null, DataGridViewContentAlignment.MiddleLeft));
-            dgvExpiringMembers.Columns.Add(CreateColumn("colPackage", "PackageName", "Package", 111f, null, DataGridViewContentAlignment.MiddleLeft));
-            dgvExpiringMembers.Columns.Add(CreateColumn("colEndDate", "EndDate", "End Date", 86f, "dd MMM yyyy", DataGridViewContentAlignment.MiddleCenter));
-            dgvExpiringMembers.Columns.Add(CreateColumn("colDaysRemaining", "DaysRemaining", "Days Left", 62f, null, DataGridViewContentAlignment.MiddleCenter));
+            dgvExpiringMembers.Columns.Add(CreateColumn("colPhone", "PhoneNumber", "Phone", 115f, null, DataGridViewContentAlignment.MiddleLeft));
+            dgvExpiringMembers.Columns.Add(CreateColumn("colPackage", "PackageName", "Package", 125f, null, DataGridViewContentAlignment.MiddleLeft));
+            dgvExpiringMembers.Columns.Add(CreateColumn("colEndDate", "EndDate", "End Date", 102f, "dd MMM yyyy", DataGridViewContentAlignment.MiddleCenter));
+            dgvExpiringMembers.Columns.Add(CreateColumn("colDaysRemaining", "DaysRemaining", "Days Left", 74f, null, DataGridViewContentAlignment.MiddleCenter));
+            dgvExpiringMembers.Columns["colDaysRemaining"].MinimumWidth = 68;
             dgvExpiringMembers.Columns["colMemberId"].MinimumWidth = 48;
+            dgvExpiringMembers.Columns["colPhone"].MinimumWidth = 115;
+            dgvExpiringMembers.Columns["colPackage"].MinimumWidth = 125;
+            dgvExpiringMembers.Columns["colEndDate"].MinimumWidth = 98;
+
             dgvExpiringMembers.CellFormatting += DgvExpiringMembers_CellFormatting;
 
             cardExpiring.Controls.Add(dgvExpiringMembers);
@@ -885,13 +890,13 @@ namespace FitTrack
 
             if (days <= 2)
             {
-                row.DefaultCellStyle.BackColor = UiTheme.DangerRowBackground;
-                row.DefaultCellStyle.ForeColor = UiTheme.Danger;
+                e.CellStyle.BackColor = UiTheme.DangerRowBackground;
+                e.CellStyle.ForeColor = UiTheme.Danger;
             }
             else if (days <= 5)
             {
-                row.DefaultCellStyle.BackColor = UiTheme.WarningRowBackground;
-                row.DefaultCellStyle.ForeColor = UiTheme.Warning;
+                e.CellStyle.BackColor = UiTheme.WarningRowBackground;
+                e.CellStyle.ForeColor = UiTheme.Warning;
             }
         }
 
@@ -982,7 +987,7 @@ namespace FitTrack
         {
             lblDateBadge.Text = DateTime.Now.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture);
             LoadPreviewData();
-                        if (dgvExpiringMembers != null) { dgvExpiringMembers.ClearSelection(); dgvExpiringMembers.CurrentCell = null; }
+            if (dgvExpiringMembers != null) { dgvExpiringMembers.ClearSelection(); dgvExpiringMembers.CurrentCell = null; }
             if (dgvPackageDistribution != null) { dgvPackageDistribution.ClearSelection(); dgvPackageDistribution.CurrentCell = null; }
             lblStatusMessage.Text = "Preview dashboard refreshed at " + DateTime.Now.ToString("HH:mm:ss") + ".";
         }

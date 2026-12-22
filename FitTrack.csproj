@@ -47,6 +47,17 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Data\MemberPackageStore.cs" />
+    <Compile Include="Forms\CrudForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\MemberForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\MemberInput.cs" />
+    <Compile Include="Forms\PackageForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="AttendanceLogForm.cs">
       <SubType>Form</SubType>
     </Compile>

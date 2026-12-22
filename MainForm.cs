@@ -913,13 +913,14 @@ namespace FitTrack
             switch (key)
             {
                 case "members":
-                    title = "Members Module";
-                    details = "The Member Registration & Editing form will be linked here by Ilayda & Elif.";
-                    break;
+                    using (var form = new FitTrack.Forms.MemberForm())
+                        form.ShowDialog(this);
+                    return;
                 case "packages":
-                    title = "Packages Module";
-                    details = "The Package Definitions form (Admin only) will be linked here by Ilayda & Elif.";
-                    break;
+                    if (!Session.IsAdmin) return;
+                    using (var form = new FitTrack.Forms.PackageForm())
+                        form.ShowDialog(this);
+                    return;
                 case "attendance":
                     OpenAttendanceLog();
                     return;

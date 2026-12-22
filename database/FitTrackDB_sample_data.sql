@@ -2,7 +2,7 @@
     FitTrackDB - sample data
     ------------------------
     Exported from Esma Arıcı's FitTrackDB.mdf on 2026-12-21. All people are fictional.
-    Her data was created relative to the current date, so dates and times here are
+    All data was created relative to the current date, so dates and times here are
     written relative to the moment the script runs (same membership states on demo day).
 
     Run after FitTrackDB_schema.sql. Inserts only into empty tables, so it is safe to run again.
@@ -27,10 +27,10 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Packages)
 BEGIN
     SET IDENTITY_INSERT dbo.Packages ON;
     INSERT INTO dbo.Packages (PackageID, PackageName, DurationDays, Price) VALUES
-        (1, N'Aylık Standart', 30, 1250.00),
-        (2, N'3 Aylık Avantaj', 90, 3300.00),
-        (3, N'6 Aylık Pro', 180, 6000.00),
-        (4, N'Yıllık VIP', 365, 10800.00);
+        (1, N'Monthly Standard', 30, 1250.00),
+        (2, N'3-Month Value', 90, 3300.00),
+        (3, N'6-Month Pro', 180, 6000.00),
+        (4, N'Annual VIP', 365, 10800.00);
     SET IDENTITY_INSERT dbo.Packages OFF;
 END
 
@@ -51,11 +51,11 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Attendance)
 BEGIN
     SET IDENTITY_INSERT dbo.Attendance ON;
     INSERT INTO dbo.Attendance (AttendanceID, MemberID, CheckInTime, TurnstileGate) VALUES
-        (1, 1, DATEADD(SECOND, -10800, @now), N'Ana Kapı - Turnike 1'),
-        (2, 2, DATEADD(SECOND, -7200, @now), N'Ana Kapı - Turnike 2'),
-        (3, 4, DATEADD(SECOND, -2700, @now), N'Ana Kapı - Turnike 1'),
-        (4, 1, DATEADD(SECOND, -86400, @now), N'Ana Kapı - Turnike 1'),
-        (5, 3, DATEADD(SECOND, -172800, @now), N'Ana Kapı - Turnike 2');
+        (1, 1, DATEADD(SECOND, -10800, @now), N'Main Gate - Turnstile 1'),
+        (2, 2, DATEADD(SECOND, -7200, @now), N'Main Gate - Turnstile 2'),
+        (3, 4, DATEADD(SECOND, -2700, @now), N'Main Gate - Turnstile 1'),
+        (4, 1, DATEADD(SECOND, -86400, @now), N'Main Gate - Turnstile 1'),
+        (5, 3, DATEADD(SECOND, -172800, @now), N'Main Gate - Turnstile 2');
     SET IDENTITY_INSERT dbo.Attendance OFF;
 END
 
@@ -63,8 +63,8 @@ IF NOT EXISTS (SELECT 1 FROM dbo.MemberPlans)
 BEGIN
     SET IDENTITY_INSERT dbo.MemberPlans ON;
     INSERT INTO dbo.MemberPlans (PlanID, MemberID, FitnessGoal, PlanDetails, GeneratedDate) VALUES
-        (1, 1, N'Kas Kütlesi Artırma', N'Pazartesi: Göğüs & Triceps | Çarşamba: Sırt & Biceps | Cuma: Bacak & Omuz (4x10 tekrar)', DATEADD(SECOND, -432000, @now)),
-        (2, 2, N'Yağ Yakımı ve Kondisyon', N'Haftada 4 gün 30 dk HIIT kardiyo + tüm vücut devre antrenmanı (3x15 tekrar)', DATEADD(SECOND, -1036800, @now));
+        (1, 1, N'Muscle Gain', N'Monday: Chest & Triceps | Wednesday: Back & Biceps | Friday: Legs & Shoulders (4x10 reps)', DATEADD(SECOND, -432000, @now)),
+        (2, 2, N'Fat Loss & Conditioning', N'4 days/week: 30 min HIIT cardio + full-body circuit training (3x15 reps)', DATEADD(SECOND, -1036800, @now));
     SET IDENTITY_INSERT dbo.MemberPlans OFF;
 END
 GO

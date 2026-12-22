@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Windows.Forms;
 using FitTrack.Helpers;
 using FitTrack.Services;
+using System.Threading.Tasks;
+using FitTrack.Data;
 
 namespace FitTrack
 {
@@ -23,6 +25,7 @@ namespace FitTrack
         private Button btnLogout;
 
         // Header & quick actions
+        private Label lblPreviewBadge;
         private Label lblDateBadge;
         private Button btnRefresh;
         private Button btnQuickTurnstile;
@@ -49,26 +52,91 @@ namespace FitTrack
             InitializeComponent();
             UiTheme.ApplyForm(this);
             BuildLayout();
-            LoadPreviewData();
             ApplySessionState();
 
             Shown += MainForm_Shown;
             Load += MainForm_Load;
         }
 
-        private void MainForm_Load(object sender, EventArgs e)
+        private async void MainForm_Load(object sender, EventArgs e)
         {
-            // INTEGRATION NOTE (Esma - DashboardAnalytics):
-            // Once FitTrack.csproj references FitTrack.Data and App.config has
-            // the FitTrackDB connection string, switch Load to async void and call:
-            //   var analytics = new FitTrack.Data.DashboardAnalytics();
-            //   var kpi = await analytics.GetDashboardKpisAsync(7);
-            //   UpdateKpis(kpi.TotalActiveMembers, kpi.ExpiringSoonMembers,
-            //              kpi.TodayCheckIns, kpi.ActiveFacilityEstimate,
-            //              kpi.ExpiredMembers, kpi.ActiveSubscriptionsRevenue);
-            //   dgvExpiringMembers.DataSource = await analytics.GetExpiringMembersListAsync(7);
-            //   dgvPackageDistribution.DataSource = await analytics.GetPackageDistributionAsync();
+            await LoadDashboardDataAsync();
         }
+
+        private async Task LoadDashboardDataAsync()
+        {
+            if (btnRefresh != null) btnRefresh.Enabled = false;
+            lblStatusMessage.Text = "Connecting to FitTrackDB (LocalDB)...";
+
+            try
+            {
+                bool isConnected = await DatabaseHelper.Instance.TestConnectionAsync();
+                if (!isConnected)
+                {
+                    SetBadgeState("Database Offline", UiTheme.Danger, UiTheme.WarningRowBackground);
+                    lblStatusMessage.Text = "Could not connect to FitTrackDB (LocalDB). Check App.config and SQL Server LocalDB.";
+                    MessageBox.Show(
+                        "Could not connect to FitTrackDB (LocalDB). Please verify that LocalDB is running and FitTrackDB has been created.",
+                        "Database Connection Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                var analytics = new DashboardAnalytics();
+                var kpi = await analytics.GetDashboardKpisAsync(7);
+                var expiringTable = await analytics.GetExpiringMembersListAsync(7);
+                var packagesTable = await analytics.GetPackageDistributionAsync();
+
+                UpdateKpis(
+                    kpi.TotalActiveMembers,
+                    kpi.ExpiringSoonMembers,
+                    kpi.TodayCheckIns,
+                    kpi.ActiveFacilityEstimate,
+                    kpi.ExpiredMembers,
+                    kpi.ActiveSubscriptionsRevenue);
+
+                dgvExpiringMembers.AutoGenerateColumns = false;
+                dgvExpiringMembers.DataSource = expiringTable;
+                dgvExpiringMembers.ClearSelection();
+                dgvExpiringMembers.CurrentCell = null;
+
+                dgvPackageDistribution.AutoGenerateColumns = false;
+                dgvPackageDistribution.DataSource = packagesTable;
+                dgvPackageDistribution.ClearSelection();
+                dgvPackageDistribution.CurrentCell = null;
+
+                SetBadgeState("Live Database", UiTheme.Success, Color.FromArgb(220, 252, 231));
+                string staffSuffix = (Session.CurrentUser != null && !Session.IsAdmin)
+                    ? " | Staff mode (Packages disabled)"
+                    : string.Empty;
+                lblStatusMessage.Text =
+                    $"Live data loaded from FitTrackDB — Updated {DateTime.Now:HH:mm:ss}{staffSuffix}";
+            }
+            catch (Exception ex)
+            {
+                SetBadgeState("Database Error", UiTheme.Danger, UiTheme.WarningRowBackground);
+                lblStatusMessage.Text = "Failed to load dashboard data from FitTrackDB.";
+                MessageBox.Show(
+                    $"Failed to load dashboard data:\n{ex.Message}",
+                    "Database Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (btnRefresh != null) btnRefresh.Enabled = true;
+            }
+        }
+
+        private void SetBadgeState(string text, Color foreColor, Color backColor)
+        {
+            if (lblPreviewBadge == null) return;
+            lblPreviewBadge.Text = text;
+            lblPreviewBadge.ForeColor = foreColor;
+            lblPreviewBadge.BackColor = backColor;
+        }
+
 
         private void MainForm_Shown(object sender, EventArgs e)
         {
@@ -550,7 +618,7 @@ namespace FitTrack
             flpActions.Controls.Add(btnQuickAiPlan);
             flpActions.Controls.Add(btnQuickAddMember);
 
-            Label lblPreviewBadge = new Label
+            lblPreviewBadge = new Label
             {
                 Name = "lblPreviewBadge",
                 Text = "Sample Preview Data",
@@ -978,13 +1046,10 @@ namespace FitTrack
             }
         }
 
-        private void BtnRefresh_Click(object sender, EventArgs e)
+        private async void BtnRefresh_Click(object sender, EventArgs e)
         {
             lblDateBadge.Text = DateTime.Now.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture);
-            LoadPreviewData();
-                        if (dgvExpiringMembers != null) { dgvExpiringMembers.ClearSelection(); dgvExpiringMembers.CurrentCell = null; }
-            if (dgvPackageDistribution != null) { dgvPackageDistribution.ClearSelection(); dgvPackageDistribution.CurrentCell = null; }
-            lblStatusMessage.Text = "Preview dashboard refreshed at " + DateTime.Now.ToString("HH:mm:ss") + ".";
+            await LoadDashboardDataAsync();
         }
 
         private void BtnLogout_Click(object sender, EventArgs e)

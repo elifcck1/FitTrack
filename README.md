@@ -24,8 +24,8 @@ Course instructor: Asst. Prof. Dr. Mehmet Sevi.
 
 In Visual Studio, open SQL Server Object Explorer, connect to `(localdb)\MSSQLLocalDB` and run these scripts in order:
 
-1. `Database/FitTrackDB_schema.sql`
-2. `Database/FitTrackDB_sample_data.sql`
+1. `database/FitTrackDB_schema.sql`
+2. `database/FitTrackDB_sample_data.sql`
 
 ## Auth / session
 

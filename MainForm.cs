@@ -667,11 +667,16 @@ namespace FitTrack
             UiTheme.StyleGrid(dgvExpiringMembers);
             dgvExpiringMembers.Columns.Add(CreateColumn("colMemberId", "MemberID", "ID", 46f, null, DataGridViewContentAlignment.MiddleCenter));
             dgvExpiringMembers.Columns.Add(CreateColumn("colFullName", "FullName", "Full Name", 97f, null, DataGridViewContentAlignment.MiddleLeft));
-            dgvExpiringMembers.Columns.Add(CreateColumn("colPhone", "PhoneNumber", "Phone", 91f, null, DataGridViewContentAlignment.MiddleLeft));
-            dgvExpiringMembers.Columns.Add(CreateColumn("colPackage", "PackageName", "Package", 111f, null, DataGridViewContentAlignment.MiddleLeft));
-            dgvExpiringMembers.Columns.Add(CreateColumn("colEndDate", "EndDate", "End Date", 86f, "dd MMM yyyy", DataGridViewContentAlignment.MiddleCenter));
-            dgvExpiringMembers.Columns.Add(CreateColumn("colDaysRemaining", "DaysRemaining", "Days Left", 62f, null, DataGridViewContentAlignment.MiddleCenter));
+            dgvExpiringMembers.Columns.Add(CreateColumn("colPhone", "PhoneNumber", "Phone", 115f, null, DataGridViewContentAlignment.MiddleLeft));
+            dgvExpiringMembers.Columns.Add(CreateColumn("colPackage", "PackageName", "Package", 125f, null, DataGridViewContentAlignment.MiddleLeft));
+            dgvExpiringMembers.Columns.Add(CreateColumn("colEndDate", "EndDate", "End Date", 102f, "dd MMM yyyy", DataGridViewContentAlignment.MiddleCenter));
+            dgvExpiringMembers.Columns.Add(CreateColumn("colDaysRemaining", "DaysRemaining", "Days Left", 74f, null, DataGridViewContentAlignment.MiddleCenter));
+            dgvExpiringMembers.Columns["colDaysRemaining"].MinimumWidth = 68;
             dgvExpiringMembers.Columns["colMemberId"].MinimumWidth = 48;
+            dgvExpiringMembers.Columns["colPhone"].MinimumWidth = 115;
+            dgvExpiringMembers.Columns["colPackage"].MinimumWidth = 125;
+            dgvExpiringMembers.Columns["colEndDate"].MinimumWidth = 98;
+
             dgvExpiringMembers.CellFormatting += DgvExpiringMembers_CellFormatting;
 
             cardExpiring.Controls.Add(dgvExpiringMembers);
@@ -953,13 +958,13 @@ namespace FitTrack
 
             if (days <= 2)
             {
-                row.DefaultCellStyle.BackColor = UiTheme.DangerRowBackground;
-                row.DefaultCellStyle.ForeColor = UiTheme.Danger;
+                e.CellStyle.BackColor = UiTheme.DangerRowBackground;
+                e.CellStyle.ForeColor = UiTheme.Danger;
             }
             else if (days <= 5)
             {
-                row.DefaultCellStyle.BackColor = UiTheme.WarningRowBackground;
-                row.DefaultCellStyle.ForeColor = UiTheme.Warning;
+                e.CellStyle.BackColor = UiTheme.WarningRowBackground;
+                e.CellStyle.ForeColor = UiTheme.Warning;
             }
         }
 
@@ -981,13 +986,14 @@ namespace FitTrack
             switch (key)
             {
                 case "members":
-                    title = "Members Module";
-                    details = "The Member Registration & Editing form will be linked here by Ilayda & Elif.";
-                    break;
+                    using (var form = new FitTrack.Forms.MemberForm())
+                        form.ShowDialog(this);
+                    return;
                 case "packages":
-                    title = "Packages Module";
-                    details = "The Package Definitions form (Admin only) will be linked here by Ilayda & Elif.";
-                    break;
+                    if (!Session.IsAdmin) return;
+                    using (var form = new FitTrack.Forms.PackageForm())
+                        form.ShowDialog(this);
+                    return;
                 case "attendance":
                     OpenAttendanceLog();
                     return;
@@ -1049,7 +1055,9 @@ namespace FitTrack
         private async void BtnRefresh_Click(object sender, EventArgs e)
         {
             lblDateBadge.Text = DateTime.Now.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture);
+
             await LoadDashboardDataAsync();
+
         }
 
         private void BtnLogout_Click(object sender, EventArgs e)
@@ -1063,8 +1071,12 @@ namespace FitTrack
 
             if (answer == DialogResult.Yes)
             {
-                Session.Logout();
+                // Close first: an open window (e.g. Attendance Log with unsaved
+                // changes) may cancel the close. End the session only if MainForm
+                // really closed, so the user is never left on a form with no session.
                 Close();
+                if (IsDisposed || !Visible)
+                    Session.Logout();
             }
         }
         private void OpenAttendanceLog()

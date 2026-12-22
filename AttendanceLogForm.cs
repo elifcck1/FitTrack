@@ -384,6 +384,12 @@ namespace FitTrack
             dgvMembers.EndEdit();
             membersSource.EndEdit();
 
+            if (membersTable == null)
+            {
+                lblMemberStatus.Text = "Members are not loaded. Press Reload first.";
+                return;
+            }
+
             List<DataRow> modified = new List<DataRow>();
             foreach (DataRow row in membersTable.Rows)
             {
@@ -469,6 +475,9 @@ namespace FitTrack
                 return "Full name is required (max 100 characters). Member #" + id + ".";
             if (phone.Length == 0 || phone.Length > 20)
                 return "Phone number is required (max 20 characters). Member #" + id + ".";
+            // The turnstile finds members by the last 10 digits of their phone number.
+            if (CountDigits(phone) < 10)
+                return "Phone number must contain at least 10 digits. Member #" + id + ".";
             if (row["StartDate"] == DBNull.Value || row["EndDate"] == DBNull.Value)
                 return "Start and end dates are required. Member #" + id + ".";
             if (Convert.ToDateTime(row["EndDate"]) < Convert.ToDateTime(row["StartDate"]))
@@ -564,6 +573,17 @@ namespace FitTrack
                 row.DefaultCellStyle.BackColor = back;
             if (row.DefaultCellStyle.ForeColor != fore)
                 row.DefaultCellStyle.ForeColor = fore;
+        }
+
+        private static int CountDigits(string text)
+        {
+            int count = 0;
+            foreach (char c in text)
+            {
+                if (c >= '0' && c <= '9')
+                    count++;
+            }
+            return count;
         }
 
         private static SqlParameter Param(string name, SqlDbType type, object value)

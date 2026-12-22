@@ -998,8 +998,12 @@ namespace FitTrack
 
             if (answer == DialogResult.Yes)
             {
-                Session.Logout();
+                // Close first: an open window (e.g. Attendance Log with unsaved
+                // changes) may cancel the close. End the session only if MainForm
+                // really closed, so the user is never left on a form with no session.
                 Close();
+                if (IsDisposed || !Visible)
+                    Session.Logout();
             }
         }
         private void OpenAttendanceLog()

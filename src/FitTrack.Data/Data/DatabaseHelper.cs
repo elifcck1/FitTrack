@@ -21,7 +21,7 @@ namespace FitTrack.Data
             if (connSetting == null || string.IsNullOrWhiteSpace(connSetting.ConnectionString))
             {
                 throw new InvalidOperationException(
-                    "App.config dosyasında 'FitTrackDB' bağlantı cümlesi bulunamadı.");
+                    "Connection string 'FitTrackDB' was not found in App.config.");
             }
             _connectionString = connSetting.ConnectionString;
         }
@@ -31,7 +31,7 @@ namespace FitTrack.Data
             return new SqlConnection(_connectionString);
         }
 
-        // Bağlantı testi (Uygulama açılışında kontrol için)
+        // Connection test (for startup verification)
         public async Task<bool> TestConnectionAsync()
         {
             try
@@ -49,11 +49,11 @@ namespace FitTrack.Data
         }
 
         // =============================================================
-        // ASENKRON METOTLAR (UI donmasını önlemek için öncelikli kullanım)
+        // ASYNC METHODS (Preferred to prevent UI freezing)
         // =============================================================
 
         /// <summary>
-        /// SELECT sorguları için DataTable döndürür (DataGridView ve arama modülü için ideal).
+        /// Returns a DataTable for SELECT queries (ideal for DataGridView and search module).
         /// </summary>
         public async Task<DataTable> ExecuteQueryAsync(string sql, params SqlParameter[] parameters)
         {
@@ -71,7 +71,7 @@ namespace FitTrack.Data
         }
 
         /// <summary>
-        /// INSERT, UPDATE, DELETE sorguları için etkilenen satır sayısını döndürür.
+        /// Returns the number of affected rows for INSERT, UPDATE, and DELETE queries.
         /// </summary>
         public async Task<int> ExecuteNonQueryAsync(string sql, params SqlParameter[] parameters)
         {
@@ -84,7 +84,7 @@ namespace FitTrack.Data
         }
 
         /// <summary>
-        /// COUNT, SUM, SCOPE_IDENTITY gibi tek hücrelik sonuçlar için kullanılır.
+        /// Used for single-value results such as COUNT, SUM, or SCOPE_IDENTITY.
         /// </summary>
         public async Task<object> ExecuteScalarAsync(string sql, params SqlParameter[] parameters)
         {
@@ -97,7 +97,7 @@ namespace FitTrack.Data
         }
 
         // =============================================================
-        // SENKRON METOTLAR (Ekip arkadaşlarının basit event'leri için)
+        // SYNCHRONOUS METHODS (For simple teammate UI events)
         // =============================================================
 
         public DataTable ExecuteQuery(string sql, params SqlParameter[] parameters)

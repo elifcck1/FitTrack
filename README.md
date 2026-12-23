@@ -51,7 +51,7 @@ For staff-restricted buttons use: `if (!Session.IsAdmin) button.Enabled = false;
 | Module | Status |
 |---|---|
 | Login, session, AuthService | Done |
-| Database layer and SQL scripts | Done (login connected; dashboard wiring pending) |
+| Database layer and SQL scripts | Done (login and dashboard connected) |
 | Turnstile and AI workout plan screens | Done |
 | MainForm integration | Done |
-| Others | Each member updates their own row |
+| Dashboard, member/package management, attendance log | Done |
